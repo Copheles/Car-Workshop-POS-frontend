@@ -461,6 +461,13 @@
         "COMPLETED": "Completed",
         "INVOICED": "Invoiced",
         "CANCELLED": "Cancelled"
+      },
+      "intake": {
+        "plateNumber": "Plate number",
+        "plateHint": "Enter plate to find or register this vehicle",
+        "existingVehicle": "Existing vehicle: {{plate}} · {{make}} {{model}} ({{customer}})",
+        "advancedToggle": "Pick existing customer & vehicle",
+        "submit": "Create job card"
       }
     },
     "serviceHistory": {

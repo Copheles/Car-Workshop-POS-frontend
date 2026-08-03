@@ -461,6 +461,13 @@
         "COMPLETED": "Completed",
         "INVOICED": "Invoiced",
         "CANCELLED": "Cancelled"
+      },
+      "intake": {
+        "plateNumber": "နံပါတ်စည်း",
+        "plateHint": "ရှာဖွေ/မှတ်ပုံတင်ရန် နံပါတ်စည်း ထည့်ပါ",
+        "existingVehicle": "မှတ်ပုံတင်ပြီး vehicle: {{plate}} · {{make}} {{model}} ({{customer}})",
+        "advancedToggle": "Customer & vehicle ရှိပြီးသား ရွေးချယ်ရန်",
+        "submit": "Job card ဖန်တီးရန်"
       }
     },
     "serviceHistory": {

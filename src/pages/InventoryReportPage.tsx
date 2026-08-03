@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   EmptyState,
@@ -24,13 +25,19 @@ import {
   PosSummaryCard,
   PosSummaryCards,
 } from "@/components/shared/pos/PosSummaryCards";
-import { PosToolbar } from "@/components/shared/pos/PosToolbar";
+import { PosToolbar, PosToolbarGroup } from "@/components/shared/pos/PosToolbar";
+import { PosFilterSelect } from "@/components/shared/pos/PosFilterSelect";
 import { StockStatusBadge } from "@/components/shared/pos/StockStatusBadge";
 import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
 import { useAppliedSearch } from "@/hooks/useAppliedSearch";
-import { useUrlLimit, useUrlPage } from "@/hooks/useUrlQuery";
+import { useUrlEnumParam, useUrlLimit, useUrlPage } from "@/hooks/useUrlQuery";
 import { useInventoryBalance } from "@/hooks/useStock";
 import { formatMoney } from "@/lib/format";
+import {
+  STOCK_STATUS_FILTERS,
+  stockStatusToApi,
+  type StockStatusFilter,
+} from "@/lib/listFilters";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 
 export function InventoryReportPage() {
@@ -44,14 +51,25 @@ export function InventoryReportPage() {
   } = useAppliedSearch();
   const [page, setPage] = useUrlPage();
   const [limit, setLimit] = useUrlLimit(PAGE_SIZE.stock, PAGE_SIZE_OPTIONS.stock);
+  const [stockFilter, setStockFilter] = useUrlEnumParam<StockStatusFilter>(
+    "stock",
+    "ALL",
+    STOCK_STATUS_FILTERS,
+  );
 
-  const query = useInventoryBalance({
-    search: appliedSearch || undefined,
-    page,
-    limit,
-    sortBy: "name",
-    sortOrder: "asc",
-  });
+  const balanceParams = useMemo(
+    () => ({
+      search: appliedSearch || undefined,
+      stockStatus: stockStatusToApi(stockFilter),
+      page,
+      limit,
+      sortBy: "name" as const,
+      sortOrder: "asc" as const,
+    }),
+    [appliedSearch, stockFilter, page, limit],
+  );
+
+  const query = useInventoryBalance(balanceParams);
 
   const rows = query.data?.items ?? [];
   const summary = query.data?.summary;
@@ -87,13 +105,23 @@ export function InventoryReportPage() {
       )}
 
       <PosToolbar>
-        <PosSearchBar
-          value={searchInput}
-          onChange={setSearchInput}
-          onSubmit={submitSearch}
-          onClear={resetSearch}
-          placeholder={t("pos.stock.searchPlaceholder")}
-        />
+        <PosToolbarGroup>
+          <PosSearchBar
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={submitSearch}
+            onClear={resetSearch}
+            placeholder={t("pos.stock.searchPlaceholder")}
+            className="w-full min-w-0 max-w-none lg:col-span-2"
+          />
+          <PosFilterSelect
+            value={stockFilter}
+            options={STOCK_STATUS_FILTERS}
+            onChange={setStockFilter}
+            ariaLabel={t("pos.stock.status")}
+            getLabel={(value) => t(`pos.filters.stock.${value}`)}
+          />
+        </PosToolbarGroup>
       </PosToolbar>
 
       {query.isLoading && !query.data && <TableSkeleton rows={8} cols={6} />}

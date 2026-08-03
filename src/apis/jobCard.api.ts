@@ -4,6 +4,7 @@ import type {
   InvoiceJobCardInput,
   JobCard,
   JobCardInput,
+  JobCardIntakeInput,
   JobCardItemInput,
   JobCardStatus,
   OrderDetail,
@@ -40,6 +41,16 @@ export async function getJobCard(id: string): Promise<JobCard> {
 
 export async function createJobCard(input: JobCardInput): Promise<JobCard> {
   const { data } = await axiosClient.post<JobCard>("/api/job-cards", input);
+  return data;
+}
+
+export async function createJobCardIntake(
+  input: JobCardIntakeInput,
+): Promise<JobCard> {
+  const { data } = await axiosClient.post<JobCard>(
+    "/api/job-cards/intake",
+    input,
+  );
   return data;
 }
 

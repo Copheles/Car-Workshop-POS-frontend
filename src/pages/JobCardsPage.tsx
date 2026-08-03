@@ -1,14 +1,8 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
-import { ApiErrorAlert } from "@/components/forms/ApiErrorAlert";
-import { FormTextField } from "@/components/forms/FormTextField";
-import { FormTextareaField } from "@/components/forms/FormTextareaField";
 import {
   EmptyState,
   ErrorState,
@@ -23,7 +17,6 @@ import {
   PosTableHeaderCell,
   PosTableRow,
 } from "@/components/shared/pos/PosDataTable";
-import { PosModal } from "@/components/shared/pos/PosModal";
 import { PosPageShell } from "@/components/shared/pos/PosPageShell";
 import {
   PosRecordCard,
@@ -33,19 +26,8 @@ import { PosFilterSelect } from "@/components/shared/pos/PosFilterSelect";
 import { PosPagination } from "@/components/shared/pos/PosPagination";
 import { PosSearchBar } from "@/components/shared/pos/PosSearchBar";
 import { PosToolbar, PosToolbarGroup } from "@/components/shared/pos/PosToolbar";
-import { CustomerCombobox } from "@/components/shared/pos/CustomerCombobox";
-import {
-  VehicleCombobox,
-  vehicleLabel,
-} from "@/components/shared/pos/VehicleCombobox";
+import { JobCardIntakeForm } from "@/components/job-cards/JobCardIntakeForm";
 import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import { useAppliedSearch } from "@/hooks/useAppliedSearch";
 import {
   useUrlEnumParam,
@@ -55,11 +37,8 @@ import {
 import { useJobCardMutations, useJobCards } from "@/hooks/useJobCards";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
-import type { JobCardStatus } from "@/types/api";
-import {
-  getJobCardSchema,
-  type JobCardFormValues,
-} from "@/validation/jobCard.validation";
+import type { JobCardIntakeInput, JobCardStatus } from "@/types/api";
+import type { JobCardFormValues } from "@/validation/jobCard.validation";
 
 const JOB_STATUS_FILTERS = [
   "ALL",
@@ -103,7 +82,7 @@ export function JobCardsPage() {
     page,
     limit,
   });
-  const { create } = useJobCardMutations();
+  const { create, createIntake } = useJobCardMutations();
 
   const rows = query.data?.items ?? [];
   const totalPages = query.data?.meta.totalPages ?? 1;
@@ -245,11 +224,19 @@ export function JobCardsPage() {
       />
 
       {formOpen && (
-        <CreateJobCardModal
-          isPending={create.isPending}
-          error={create.error}
+        <JobCardIntakeForm
+          isPending={create.isPending || createIntake.isPending}
+          error={createIntake.error ?? create.error}
           onClose={() => setFormOpen(false)}
-          onSubmit={(values) => {
+          onSubmitIntake={(values: JobCardIntakeInput) => {
+            createIntake.mutate(values, {
+              onSuccess: (job) => {
+                setFormOpen(false);
+                navigate(`/job-cards/${job.id}`);
+              },
+            });
+          }}
+          onSubmitExisting={(values: JobCardFormValues) => {
             create.mutate(
               {
                 customerId: values.customerId,
@@ -273,139 +260,5 @@ export function JobCardsPage() {
         />
       )}
     </PosPageShell>
-  );
-}
-
-function CreateJobCardModal({
-  isPending,
-  error,
-  onClose,
-  onSubmit,
-}: {
-  isPending: boolean;
-  error: unknown;
-  onClose: () => void;
-  onSubmit: (values: JobCardFormValues) => void;
-}) {
-  const { t } = useTranslation();
-  const schema = useMemo(() => getJobCardSchema(t), [t]);
-  const [customerLabel, setCustomerLabel] = useState("");
-  const [vehicleSelectedLabel, setVehicleSelectedLabel] = useState("");
-  const form = useForm<JobCardFormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      customerId: "",
-      vehicleId: "",
-      complaint: "",
-      diagnosis: "",
-      notes: "",
-      odometerIn: 0,
-    },
-  });
-
-  const customerId = form.watch("customerId");
-
-  return (
-    <PosModal
-      title={t("pos.jobCards.add")}
-      onClose={onClose}
-      closeLabel={t("pos.common.close")}
-    >
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
-          <FormField
-            control={form.control}
-            name="customerId"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs font-semibold text-muted-foreground">
-                  {t("pos.jobCards.customer")}
-                </FormLabel>
-                <FormControl>
-                  <CustomerCombobox
-                    value={field.value}
-                    selectedLabel={customerLabel}
-                    onChange={(id, customer) => {
-                      field.onChange(id);
-                      setCustomerLabel(
-                        customer
-                          ? `${customer.name}${customer.phone ? ` (${customer.phone})` : ""}`
-                          : "",
-                      );
-                      form.setValue("vehicleId", "");
-                      setVehicleSelectedLabel("");
-                    }}
-                    placeholder={t("pos.jobCards.selectCustomer")}
-                  />
-                </FormControl>
-                <FormMessage className="text-xs" />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="vehicleId"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs font-semibold text-muted-foreground">
-                  {t("pos.jobCards.vehicle")}
-                </FormLabel>
-                <FormControl>
-                  <VehicleCombobox
-                    value={field.value}
-                    selectedLabel={vehicleSelectedLabel}
-                    customerId={customerId}
-                    onChange={(id, vehicle) => {
-                      field.onChange(id);
-                      setVehicleSelectedLabel(
-                        vehicle ? vehicleLabel(vehicle) : "",
-                      );
-                    }}
-                    placeholder={t("pos.jobCards.selectVehicle")}
-                  />
-                </FormControl>
-                <FormMessage className="text-xs" />
-              </FormItem>
-            )}
-          />
-
-          <FormTextareaField
-            control={form.control}
-            name="complaint"
-            label={t("pos.jobCards.complaint")}
-            rows={3}
-          />
-          <FormTextareaField
-            control={form.control}
-            name="diagnosis"
-            label={t("pos.jobCards.diagnosis")}
-            rows={2}
-          />
-          <FormTextField
-            control={form.control}
-            name="odometerIn"
-            label={t("pos.jobCards.odometerIn")}
-            type="number"
-            min={0}
-          />
-          <FormTextareaField
-            control={form.control}
-            name="notes"
-            label={t("pos.jobCards.notes")}
-            rows={2}
-          />
-          <ApiErrorAlert error={error} />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t("pos.common.cancel")}
-            </Button>
-            <Button type="submit" disabled={isPending}>
-              {t("pos.common.save")}
-            </Button>
-          </div>
-        </form>
-      </Form>
-    </PosModal>
   );
 }

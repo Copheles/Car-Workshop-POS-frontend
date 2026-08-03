@@ -565,6 +565,22 @@ export interface JobCardInput {
   status?: JobCardStatus;
 }
 
+export interface JobCardIntakeInput {
+  plateNumber: string;
+  customerName: string;
+  customerPhone?: string | null;
+  make?: string | null;
+  model?: string | null;
+  year?: number | null;
+  color?: string | null;
+  vin?: string | null;
+  complaint: string;
+  diagnosis?: string | null;
+  notes?: string | null;
+  odometerIn?: number | null;
+  status?: JobCardStatus;
+}
+
 export interface UpdateJobCardInput {
   complaint?: string;
   diagnosis?: string | null;

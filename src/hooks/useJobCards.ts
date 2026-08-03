@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addJobCardItem,
   createJobCard,
+  createJobCardIntake,
   deleteJobCardItem,
   getJobCard,
   invoiceJobCard,
@@ -12,6 +13,7 @@ import {
 } from "@/apis/jobCard.api";
 import type {
   InvoiceJobCardInput,
+  JobCardIntakeInput,
   JobCardInput,
   JobCardItemInput,
   UpdateJobCardInput,
@@ -54,9 +56,22 @@ export function useJobCardMutations() {
     queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
   };
 
+  const invalidateCatalog = () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.vehicles.all });
+  };
+
   const create = useMutation({
     mutationFn: (input: JobCardInput) => createJobCard(input),
     onSuccess: invalidate,
+  });
+
+  const createIntake = useMutation({
+    mutationFn: (input: JobCardIntakeInput) => createJobCardIntake(input),
+    onSuccess: () => {
+      invalidate();
+      invalidateCatalog();
+    },
   });
 
   const update = useMutation({
@@ -111,5 +126,5 @@ export function useJobCardMutations() {
     onSuccess: invalidate,
   });
 
-  return { create, update, addItem, updateItem, removeItem, invoice };
+  return { create, createIntake, update, addItem, updateItem, removeItem, invoice };
 }

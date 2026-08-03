@@ -16,6 +16,7 @@ interface CustomerComboboxProps {
   disabled?: boolean;
   id?: string;
   size?: "default" | "sm";
+  allowWalkIn?: boolean;
 }
 
 export function CustomerCombobox({
@@ -26,6 +27,7 @@ export function CustomerCombobox({
   disabled,
   id,
   size = "default",
+  allowWalkIn = true,
 }: CustomerComboboxProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -83,26 +85,28 @@ export function CustomerCombobox({
           </div>
 
           <div className="max-h-60 overflow-y-auto p-1">
-            <button
-              type="button"
-              onClick={() => {
-                onChange("", null);
-                setOpen(false);
-              }}
-              className={cn(
-                "flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:bg-muted",
-                value === "" && "bg-muted/60",
-              )}
-            >
-              <span className="flex size-4 shrink-0 items-center justify-center">
-                {value === "" && <Check className="size-4 text-primary" />}
-              </span>
-              <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                {walkInLabel}
-              </span>
-            </button>
+            {allowWalkIn && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange("", null);
+                  setOpen(false);
+                }}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:bg-muted",
+                  value === "" && "bg-muted/60",
+                )}
+              >
+                <span className="flex size-4 shrink-0 items-center justify-center">
+                  {value === "" && <Check className="size-4 text-primary" />}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                  {walkInLabel}
+                </span>
+              </button>
+            )}
 
-            {value && (
+            {allowWalkIn && value && (
               <button
                 type="button"
                 onClick={() => {
