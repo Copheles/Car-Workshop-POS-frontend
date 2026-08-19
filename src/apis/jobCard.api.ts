@@ -1,4 +1,5 @@
 import { axiosClient } from "@/lib/axios";
+import { normalizePaginated } from "@/lib/pagination";
 import { toQueryString } from "@/lib/queryParams";
 import type {
   InvoiceJobCardInput,
@@ -18,6 +19,7 @@ export interface ListJobCardsParams {
   customerId?: string;
   vehicleId?: string;
   status?: JobCardStatus;
+  queue?: "all" | "open" | "invoiced";
   fromDate?: string;
   toDate?: string;
   historyOnly?: boolean;
@@ -28,10 +30,10 @@ export interface ListJobCardsParams {
 export async function listJobCards(
   params: ListJobCardsParams = {},
 ): Promise<PaginatedResponse<JobCard>> {
-  const { data } = await axiosClient.get<PaginatedResponse<JobCard>>(
+  const { data } = await axiosClient.get<unknown>(
     `/api/job-cards${toQueryString(params)}`,
   );
-  return data;
+  return normalizePaginated<JobCard>(data, params);
 }
 
 export async function getJobCard(id: string): Promise<JobCard> {

@@ -172,12 +172,18 @@ export interface OrderDetail {
 }
 
 export interface OrderReceipt {
-  shopInfo: { name: string; address: string | null; phone: string | null };
+  shopInfo: {
+    name: string;
+    address: string | null;
+    phone: string | null;
+    receiptPaperWidthMm?: number;
+  };
   invoiceNumber: string;
   date: string;
   cashier?: OrderCashier | string | null;
   customer: OrderCustomer;
   items: Array<{
+    lineType?: "PART" | "LABOR";
     productName: string;
     productCode: string;
     unitPrice: number;

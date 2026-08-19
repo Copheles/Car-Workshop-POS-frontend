@@ -1,4 +1,5 @@
 import { axiosClient } from "@/lib/axios";
+import { normalizePaginated } from "@/lib/pagination";
 import { toQueryString } from "@/lib/queryParams";
 import type {
   Availability,
@@ -31,10 +32,10 @@ export interface ExportProductsExcelParams {
 export async function listProducts(
   params: ListProductsParams = {},
 ): Promise<PaginatedResponse<Product>> {
-  const { data } = await axiosClient.get<PaginatedResponse<Product>>(
+  const { data } = await axiosClient.get<unknown>(
     `/api/products${toQueryString(params)}`,
   );
-  return data;
+  return normalizePaginated<Product>(data, params);
 }
 
 export async function getProductById(id: string): Promise<Product> {

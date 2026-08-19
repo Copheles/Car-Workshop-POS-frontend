@@ -41,6 +41,7 @@ import {
   contactFilterToApi,
   type ContactFilter,
 } from "@/lib/listFilters";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 import type { Supplier } from "@/types/api";
 import {
@@ -86,7 +87,7 @@ export function SuppliersPage() {
   const { create, update, remove } = useSupplierMutations();
 
   const rows = query.data?.items ?? [];
-  const totalPages = query.data?.meta.totalPages ?? 1;
+  const totalPages = getTotalPages(query.data);
 
   function openCreate() {
     setEditingSupplier(null);
@@ -261,7 +262,7 @@ export function SuppliersPage() {
       <PosPagination
         page={page}
         totalPages={totalPages}
-        total={query.data?.meta.total}
+        total={getTotalCount(query.data)}
         limit={limit}
         pageSizeOptions={PAGE_SIZE_OPTIONS.members}
         onPageChange={setPage}

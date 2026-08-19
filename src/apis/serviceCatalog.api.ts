@@ -1,4 +1,5 @@
 import { axiosClient } from "@/lib/axios";
+import { normalizePaginated } from "@/lib/pagination";
 import { toQueryString } from "@/lib/queryParams";
 import type {
   PaginatedResponse,
@@ -16,10 +17,10 @@ export interface ListServiceCatalogParams {
 export async function listServiceCatalog(
   params: ListServiceCatalogParams = {},
 ): Promise<PaginatedResponse<ServiceCatalogItem>> {
-  const { data } = await axiosClient.get<PaginatedResponse<ServiceCatalogItem>>(
+  const { data } = await axiosClient.get<unknown>(
     `/api/service-catalog${toQueryString(params)}`,
   );
-  return data;
+  return normalizePaginated<ServiceCatalogItem>(data, params);
 }
 
 export async function getServiceCatalogItem(

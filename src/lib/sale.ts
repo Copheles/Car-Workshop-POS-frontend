@@ -48,7 +48,22 @@ export function loadPersistedCart(): CartLine[] {
   try {
     const raw = sessionStorage.getItem(CART_STORAGE_KEY);
     if (!raw) return [];
-    return JSON.parse(raw) as CartLine[];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (line): line is CartLine =>
+          Boolean(
+            line &&
+              typeof line === "object" &&
+              "product" in line &&
+              (line as { product?: { productId?: unknown } }).product &&
+              typeof (line as { product: { productId?: unknown } }).product
+                .productId === "string" &&
+              "quantity" in line,
+          ),
+      )
+      .map((line) => normalizeCartLine(line));
   } catch {
     return [];
   }
@@ -93,8 +108,19 @@ export function loadDrafts(): SaleDraft[] {
   try {
     const raw = localStorage.getItem(DRAFTS_STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as SaleDraft[];
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (draft): draft is SaleDraft =>
+        Boolean(
+          draft &&
+            typeof draft === "object" &&
+            "id" in draft &&
+            typeof (draft as { id?: unknown }).id === "string" &&
+            "lines" in draft &&
+            Array.isArray((draft as { lines?: unknown }).lines),
+        ),
+    );
   } catch {
     return [];
   }

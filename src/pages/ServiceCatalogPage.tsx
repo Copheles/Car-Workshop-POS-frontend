@@ -40,6 +40,7 @@ import {
   useServiceCatalogMutations,
 } from "@/hooks/useServiceCatalog";
 import { formatMoney } from "@/lib/format";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 import type { ServiceCatalogItem } from "@/types/api";
 import {
@@ -77,7 +78,7 @@ export function ServiceCatalogPage() {
   const { create, update, remove } = useServiceCatalogMutations();
 
   const rows = query.data?.items ?? [];
-  const totalPages = query.data?.meta.totalPages ?? 1;
+  const totalPages = getTotalPages(query.data);
 
   function openCreate() {
     setEditingItem(null);
@@ -206,7 +207,7 @@ export function ServiceCatalogPage() {
       <PosPagination
         page={page}
         totalPages={totalPages}
-        total={query.data?.meta.total}
+        total={getTotalCount(query.data)}
         limit={limit}
         pageSizeOptions={PAGE_SIZE_OPTIONS.serviceCatalog}
         onPageChange={setPage}

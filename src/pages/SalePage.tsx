@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
@@ -27,6 +35,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { PosModal } from "@/components/shared/pos/PosModal";
+import { ReceiptItemLines } from "@/components/receipt/ReceiptItemLines";
+import { ReceiptPrintStyle } from "@/components/receipt/ReceiptPrintStyle";
+import { useReceiptPrintSettings } from "@/hooks/useReceiptPrintSettings";
 import { CustomerCombobox } from "@/components/shared/pos/CustomerCombobox";
 import { SaleProductCard } from "@/components/shared/pos/SaleProductCard";
 import { RestockModal } from "@/components/shared/pos/RestockModal";
@@ -49,15 +60,18 @@ import { PosSearchBar } from "@/components/shared/pos/PosSearchBar";
 import { PosToaster, usePosToast } from "@/components/shared/pos/PosToast";
 import { useAppliedSearch } from "@/hooks/useAppliedSearch";
 import { useAuth } from "@/hooks/useAuth";
-import { useUrlEnumParam, useUrlLimit, useUrlPage, useUrlStringParam, useUrlQueryUpdater } from "@/hooks/useUrlQuery";
+import {
+  useUrlEnumParam,
+  useUrlLimit,
+  useUrlPage,
+  useUrlStringParam,
+  useUrlQueryUpdater,
+} from "@/hooks/useUrlQuery";
 import { useCategories, useUpdateProduct } from "@/hooks/useAdmin";
 import { getCustomer } from "@/apis/customer.api";
 import { useOrderReceipt } from "@/hooks/useOrders";
 import { useSaleLayoutResize } from "@/hooks/usePointerResize";
-import {
-  useCheckout,
-  usePosProducts,
-} from "@/hooks/usePos";
+import { useCheckout, usePosProducts } from "@/hooks/usePos";
 import {
   calcCartSubtotal,
   calcNetTotal,
@@ -71,6 +85,7 @@ import {
 } from "@/lib/cart";
 import { formatDateTime, formatMoney, toMoney } from "@/lib/format";
 import { resolveUnitPrice } from "@/lib/wholesalePrice";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { getOrderNetTotal } from "@/lib/order";
 import {
   STOCK_STATUS_FILTERS,
@@ -184,9 +199,12 @@ export function SalePage() {
       subCategoryId &&
       !subCategoryOptions.some((category) => category.id === subCategoryId)
     ) {
-      updateUrl((params) => {
+      updateUrl(
+        (params) => {
         params.delete("sub");
-      }, { resetPage: false });
+        },
+        { resetPage: false },
+      );
     }
   }, [subCategoryId, subCategoryOptions, updateUrl]);
 
@@ -241,7 +259,9 @@ export function SalePage() {
     ],
   );
 
-  const productQuery = usePosProducts(productQueryParams, { keepPrevious: false });
+  const productQuery = usePosProducts(productQueryParams, {
+    keepPrevious: false,
+  });
 
   useEffect(() => {
     setAllProducts([]);
@@ -249,10 +269,13 @@ export function SalePage() {
 
   useEffect(() => {
     if (!productQuery.data || productQuery.isFetching) return;
+    const incomingItems = Array.isArray(productQuery.data.items)
+      ? productQuery.data.items
+      : [];
     setAllProducts((prev) => {
-      if (productPage === 1) return productQuery.data.items;
+      if (productPage === 1) return incomingItems;
       const existingIds = new Set(prev.map((p) => p.productId));
-      const next = productQuery.data.items.filter(
+      const next = incomingItems.filter(
         (p) => !existingIds.has(p.productId),
       );
       return [...prev, ...next];
@@ -292,7 +315,8 @@ export function SalePage() {
   const changeAmount = Math.max(effectivePaid - netTotal, 0);
   const paidAmountValue = Math.max(Number(paidAmount) || 0, 0);
   const creditBalanceDue = Math.max(netTotal - paidAmountValue, 0);
-  const isCreditSale = cart.length > 0 && netTotal > 0 && paidAmountValue < netTotal;
+  const isCreditSale =
+    cart.length > 0 && netTotal > 0 && paidAmountValue < netTotal;
   const checkoutButtonLabel = isCreditSale
     ? `${t("pos.sale.saveCreditSale")} · ${formatMoney(creditBalanceDue)}`
     : `${t("pos.sale.checkout")} · ${formatMoney(netTotal)}`;
@@ -315,10 +339,7 @@ export function SalePage() {
           t("pos.sale.maxStockReached", { name: product.name }),
         );
       } else if (result === "added") {
-        showToast(
-          "success",
-          t("pos.sale.addedToCart", { name: product.name }),
-        );
+        showToast("success", t("pos.sale.addedToCart", { name: product.name }));
       }
     },
     [t, showToast],
@@ -450,16 +471,20 @@ export function SalePage() {
   }
 
   const editingLine = useMemo(
-    () => cart.find((line) => line.product.productId === editingProductId) ?? null,
+    () =>
+      cart.find((line) => line.product.productId === editingProductId) ?? null,
     [cart, editingProductId],
   );
 
   function buildDraftFromCurrent(): SaleDraft | null {
     if (cartRef.current.length === 0) return null;
     const values = form.getValues();
-    const label = customerLabel.trim() && values.customerId
+    const label =
+      customerLabel.trim() && values.customerId
       ? customerLabel.trim()
-      : t("pos.sale.draftLabel", { time: formatDateTime(new Date().toISOString()) });
+        : t("pos.sale.draftLabel", {
+            time: formatDateTime(new Date().toISOString()),
+          });
     return {
       id: createDraftId(),
       label,
@@ -543,7 +568,12 @@ export function SalePage() {
   function onCheckout(values: CheckoutFormValues) {
     if (cart.length === 0) return;
 
-    const paidError = validatePaidAmount(values.paidAmount, netTotal, values.customerId, t);
+    const paidError = validatePaidAmount(
+      values.paidAmount,
+      netTotal,
+      values.customerId,
+      t,
+    );
     if (paidError) {
       form.setError(values.customerId ? "paidAmount" : "customerId", {
         type: "manual",
@@ -600,10 +630,7 @@ export function SalePage() {
 
   if (completedOrder) {
     return (
-      <SaleSuccessScreen
-        order={completedOrder}
-        onNewSale={startNewSale}
-      />
+      <SaleSuccessScreen order={completedOrder} onNewSale={startNewSale} />
     );
   }
 
@@ -612,9 +639,9 @@ export function SalePage() {
     { value: "PROCESSING", label: t("pos.sale.statusProcessing") },
   ];
 
-  const totalProductPages = productQuery.data?.meta.totalPages ?? 1;
+  const totalProductPages = getTotalPages(productQuery.data);
   const hasMoreProducts = productPage < totalProductPages;
-  const totalProducts = productQuery.data?.meta.total ?? 0;
+  const totalProducts = getTotalCount(productQuery.data) ?? 0;
 
   return (
     <>
@@ -673,7 +700,9 @@ export function SalePage() {
           className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5 sm:px-5"
         >
           <p className="min-w-0 truncate text-sm">
-            <span className="font-medium text-foreground">{t("pos.sale.cart")}</span>
+              <span className="font-medium text-foreground">
+                {t("pos.sale.cart")}
+              </span>
             <span className="text-muted-foreground">
               {" "}
               · {t("pos.sale.cartItems", { count: cartItemCount })}
@@ -756,7 +785,9 @@ export function SalePage() {
                       >
                         <button
                           type="button"
-                          onClick={() => setEditingProductId(line.product.productId)}
+                            onClick={() =>
+                              setEditingProductId(line.product.productId)
+                            }
                           className="group flex min-w-0 items-center gap-1.5 rounded-md py-0.5 pr-1 text-left transition-colors hover:text-primary"
                           title={t("pos.sale.editItem")}
                         >
@@ -800,7 +831,9 @@ export function SalePage() {
                         />
 
                         <p className="text-right text-sm font-semibold tabular-nums">
-                          {formatMoney(getLineFinalPrice(line) * line.quantity)}
+                            {formatMoney(
+                              getLineFinalPrice(line) * line.quantity,
+                            )}
                         </p>
 
                         <div className="flex justify-end">
@@ -1023,7 +1056,9 @@ export function SalePage() {
                   title={t("pos.stock.restock")}
                 >
                   <PackagePlus className="size-4 shrink-0" />
-                  <span className="hidden sm:inline">{t("pos.stock.restock")}</span>
+                    <span className="hidden sm:inline">
+                      {t("pos.stock.restock")}
+                    </span>
                 </Button>
               )}
             </div>
@@ -1100,7 +1135,9 @@ export function SalePage() {
                 <Select
                   aria-label={t("pos.common.batchSize")}
                   value={String(productLimit)}
-                  onChange={(event) => setProductLimit(Number(event.target.value))}
+                    onChange={(event) =>
+                      setProductLimit(Number(event.target.value))
+                    }
                   className="h-9 w-[4.75rem] shrink-0 text-sm"
                 >
                   {PAGE_SIZE_OPTIONS.saleProducts.map((option) => (
@@ -1115,9 +1152,9 @@ export function SalePage() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-          {productQuery.isFetching && productPage === 1 && allProducts.length === 0 && (
-            <CardGridSkeleton />
-          )}
+            {productQuery.isFetching &&
+              productPage === 1 &&
+              allProducts.length === 0 && <CardGridSkeleton />}
           {productQuery.isError && <ErrorState />}
           {!productQuery.isFetching && allProducts.length === 0 && (
             <EmptyState message={t("pos.sale.noProducts")} />
@@ -1333,8 +1370,12 @@ function CartItemEditModal({
   const [quantity, setQuantity] = useState(String(line.quantity));
   const [unitPrice, setUnitPrice] = useState(String(getUnitPrice(line)));
   const [discount, setDiscount] = useState(String(getLineDiscount(line)));
-  const [retailPrice, setRetailPrice] = useState(String(line.product.sellingPrice));
-  const [wholesaleTiers, setWholesaleTiers] = useState<WholesaleTierFormValues[]>(
+  const [retailPrice, setRetailPrice] = useState(
+    String(line.product.sellingPrice),
+  );
+  const [wholesaleTiers, setWholesaleTiers] = useState<
+    WholesaleTierFormValues[]
+  >(
     initialTiers.map((tier) => ({
       minQuantity: tier.minQuantity,
       unitPrice: tier.unitPrice,
@@ -1367,7 +1408,9 @@ function CartItemEditModal({
   }, [tierValidation]);
 
   const autoUnitPrice = resolveUnitPrice(
-    Number.isFinite(retailPriceNum) ? retailPriceNum : line.product.sellingPrice,
+    Number.isFinite(retailPriceNum)
+      ? retailPriceNum
+      : line.product.sellingPrice,
     tierValidation.success ? tierValidation.data : [],
     qtyNum > 0 ? qtyNum : line.quantity,
   ).unitPrice;
@@ -1392,9 +1435,7 @@ function CartItemEditModal({
     canEditPricing &&
     (retailPriceNum !== line.product.sellingPrice ||
       JSON.stringify(
-        tierValidation.success
-          ? tierValidation.data
-          : wholesaleTiers,
+        tierValidation.success ? tierValidation.data : wholesaleTiers,
       ) !== JSON.stringify(initialTiers));
 
   const qtyError =
@@ -1553,17 +1594,28 @@ function CartItemEditModal({
         )}
 
         <div className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm">
-          <span className="text-muted-foreground">{t("pos.sale.lineTotal")}</span>
+          <span className="text-muted-foreground">
+            {t("pos.sale.lineTotal")}
+          </span>
           <span className="font-semibold tabular-nums">
             {formatMoney(lineTotal)}
           </span>
         </div>
 
         <div className="flex justify-end gap-2 pt-1">
-          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={saving}
+          >
             {t("pos.sale.cancel")}
           </Button>
-          <Button type="button" disabled={hasError || saving} onClick={handleSubmit}>
+          <Button
+            type="button"
+            disabled={hasError || saving}
+            onClick={handleSubmit}
+          >
             {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
             {t("pos.sale.save")}
           </Button>
@@ -1619,9 +1671,8 @@ function DraftsModal({
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {t("pos.sale.cartItems", { count: itemCount })} ·{" "}
-                      {formatMoney(total)} · {formatDateTime(
-                        new Date(draft.createdAt).toISOString(),
-                      )}
+                      {formatMoney(total)} ·{" "}
+                      {formatDateTime(new Date(draft.createdAt).toISOString())}
                     </p>
                   </div>
                   <Button
@@ -1657,7 +1708,10 @@ function SaleCartEmpty() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
       <div className="flex size-14 items-center justify-center rounded-2xl border border-border/70 bg-muted/40">
-        <ShoppingCart className="size-6 text-muted-foreground" strokeWidth={1.75} />
+        <ShoppingCart
+          className="size-6 text-muted-foreground"
+          strokeWidth={1.75}
+        />
       </div>
       <p className="mt-4 text-sm font-medium text-foreground">
         {t("pos.sale.emptyCart")}
@@ -1678,6 +1732,7 @@ function SaleSuccessScreen({
 }) {
   const { t } = useTranslation();
   const receiptQuery = useOrderReceipt(order.id);
+  const { paperWidthMm, isA4 } = useReceiptPrintSettings();
   const netTotal = getOrderNetTotal(order);
   const changeAmount = toMoney(order.payment?.changeAmount);
   const balanceDue = toMoney(order.balanceDue);
@@ -1692,15 +1747,21 @@ function SaleSuccessScreen({
         <div className="rounded-xl border border-border/70 bg-card p-6 shadow-card">
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("pos.orders.invoice")}</span>
+              <span className="text-muted-foreground">
+                {t("pos.orders.invoice")}
+              </span>
               <span className="font-medium">{order.invoiceNumber}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">{t("pos.orders.status")}</span>
+              <span className="text-muted-foreground">
+                {t("pos.orders.status")}
+              </span>
               <OrderStatusBadge status={order.status} />
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("pos.sale.total")}</span>
+              <span className="text-muted-foreground">
+                {t("pos.sale.total")}
+              </span>
               <span className="text-lg font-bold text-primary">
                 {formatMoney(netTotal)}
               </span>
@@ -1736,10 +1797,25 @@ function SaleSuccessScreen({
           )}
 
           {receiptQuery.data && (
+            <>
+              <ReceiptPrintStyle paperWidthMm={paperWidthMm} isA4={isA4} />
             <div
               id="receipt-print"
-              className="mt-4 space-y-2 rounded-lg border border-border bg-muted p-4 text-sm"
+                className="mx-auto mt-4 space-y-2 rounded-lg border border-border bg-muted p-4 text-sm"
+                style={
+                  {
+                    "--receipt-paper-width": `${paperWidthMm}mm`,
+                    maxWidth: `${paperWidthMm}mm`,
+                  } as CSSProperties
+                }
             >
+                <div className="mx-auto mb-2 h-10 w-10 overflow-hidden rounded-full">
+                  <img
+                    src="/receipt-logo.png"
+                    alt="Receipt logo"
+                    className="h-full w-full scale-150 object-cover object-center"
+                  />
+                </div>
               <p className="font-bold">
                 {receiptQuery.data.shopInfo.name || t("pos.header.storeName")}
               </p>
@@ -1747,14 +1823,7 @@ function SaleSuccessScreen({
                 {formatDateTime(receiptQuery.data.date)}
               </p>
               <p>{receiptQuery.data.customer.name}</p>
-              {receiptQuery.data.items.map((item, idx) => (
-                <div key={idx} className="flex justify-between">
-                  <span>
-                    {item.productName} x {item.quantity}
-                  </span>
-                  <span>{formatMoney(toMoney(item.totalAmount))}</span>
-                </div>
-              ))}
+                <ReceiptItemLines items={receiptQuery.data.items} />
               {receiptQuery.data.notes?.trim() && (
                 <div className="rounded-md border border-border/60 bg-muted/40 px-3 py-2">
                   <p className="text-xs font-semibold text-muted-foreground">
@@ -1767,9 +1836,12 @@ function SaleSuccessScreen({
               )}
               <div className="flex justify-between border-t pt-2 font-bold">
                 <span>{t("pos.orders.total")}</span>
-                <span>{formatMoney(getOrderNetTotal(receiptQuery.data))}</span>
+                  <span>
+                    {formatMoney(getOrderNetTotal(receiptQuery.data))}
+                  </span>
               </div>
             </div>
+            </>
           )}
 
           <div className="mt-6 grid gap-2 sm:grid-cols-2">
@@ -1780,11 +1852,7 @@ function SaleSuccessScreen({
             >
               {t("pos.orders.print")}
             </Button>
-            <Button
-              onClick={onNewSale}
-            >
-              {t("pos.sale.newSale")}
-            </Button>
+            <Button onClick={onNewSale}>{t("pos.sale.newSale")}</Button>
           </div>
         </div>
       </div>

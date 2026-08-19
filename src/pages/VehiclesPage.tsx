@@ -44,6 +44,7 @@ import {
 import { useAppliedSearch } from "@/hooks/useAppliedSearch";
 import { useUrlLimit, useUrlPage } from "@/hooks/useUrlQuery";
 import { useVehicleMutations, useVehicles } from "@/hooks/useVehicles";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 import type { Vehicle } from "@/types/api";
 import {
@@ -77,7 +78,7 @@ export function VehiclesPage() {
   const { create, update, remove } = useVehicleMutations();
 
   const rows = query.data?.items ?? [];
-  const totalPages = query.data?.meta.totalPages ?? 1;
+  const totalPages = getTotalPages(query.data);
 
   function openCreate() {
     setEditingVehicle(null);
@@ -219,7 +220,7 @@ export function VehiclesPage() {
       <PosPagination
         page={page}
         totalPages={totalPages}
-        total={query.data?.meta.total}
+        total={getTotalCount(query.data)}
         limit={limit}
         pageSizeOptions={PAGE_SIZE_OPTIONS.vehicles}
         onPageChange={setPage}

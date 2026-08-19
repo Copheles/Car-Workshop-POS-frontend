@@ -38,11 +38,12 @@ import { PosToolbar } from "@/components/shared/pos/PosToolbar";
 import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
 import { useAdminMutations, useExpenses } from "@/hooks/useAdmin";
 import { useAppliedSearch } from "@/hooks/useAppliedSearch";
+import { DateRangeErrorHint } from "@/components/shared/pos/DateRangeErrorHint";
+import { useUrlDateRangeParams } from "@/hooks/useUrlDateRangeParams";
 import {
   useUrlEnumParam,
   useUrlLimit,
   useUrlPage,
-  useUrlStringParam,
 } from "@/hooks/useUrlQuery";
 import { formatDateTime, formatMoney, todayISO } from "@/lib/format";
 import {
@@ -50,6 +51,7 @@ import {
   paymentFilterToApi,
   type PaymentFilter,
 } from "@/lib/listFilters";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 import type { Expense, PaymentType } from "@/types/api";
 import {
@@ -99,8 +101,16 @@ export function ExpensesPage() {
     "ALL",
     PAYMENT_FILTERS,
   );
-  const [fromDate, setFromDate] = useUrlStringParam("from");
-  const [toDate, setToDate] = useUrlStringParam("to");
+  const {
+    fromDate,
+    toDate,
+    setFromDate,
+    setToDate,
+    clearFromDate,
+    clearToDate,
+    dateRangeValid,
+    dateRangeError,
+  } = useUrlDateRangeParams();
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
@@ -117,13 +127,15 @@ export function ExpensesPage() {
     [appliedSearch, paymentFilter, fromDate, toDate, page, limit],
   );
 
-  const expensesQuery = useExpenses(expenseQueryParams);
+  const expensesQuery = useExpenses(expenseQueryParams, {
+    enabled: dateRangeValid,
+  });
   const expenses = expensesQuery.data?.items ?? [];
-  const totalPages = expensesQuery.data?.meta.totalPages ?? 1;
+  const totalPages = getTotalPages(expensesQuery.data);
 
   useEffect(() => {
     if (!expensesQuery.data) return;
-    const lastPage = Math.max(1, expensesQuery.data.meta.totalPages);
+    const lastPage = getTotalPages(expensesQuery.data);
     if (page > lastPage) {
       setPage(lastPage, { replace: true });
     }
@@ -147,8 +159,8 @@ export function ExpensesPage() {
   function resetFilters() {
     resetSearch();
     setPaymentFilter("ALL");
-    setFromDate("");
-    setToDate("");
+    clearFromDate();
+    clearToDate();
   }
 
   function renderRowActions(row: Expense) {
@@ -221,6 +233,7 @@ export function ExpensesPage() {
                   {t("pos.common.reset")}
                 </Button>
               </div>
+              <DateRangeErrorHint message={dateRangeError} />
             </div>
           </PosToolbar>
 
@@ -326,7 +339,7 @@ export function ExpensesPage() {
           <PosPagination
             page={page}
             totalPages={totalPages}
-            total={expensesQuery.data?.meta.total}
+            total={getTotalCount(expensesQuery.data)}
             limit={limit}
             pageSizeOptions={PAGE_SIZE_OPTIONS.expenses}
             onPageChange={setPage}

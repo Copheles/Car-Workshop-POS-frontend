@@ -36,6 +36,7 @@ import { useOutstandingCustomers } from "@/hooks/useCustomers";
 import { useAddOrderPayment } from "@/hooks/useOrders";
 import { useUrlLimit, useUrlPage } from "@/hooks/useUrlQuery";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 import {
   readUrlString,
@@ -80,7 +81,7 @@ export function OutstandingPage() {
   const addPaymentMutation = useAddOrderPayment();
 
   const rows = outstandingQuery.data?.items ?? [];
-  const totalPages = outstandingQuery.data?.meta.totalPages ?? 1;
+  const totalPages = getTotalPages(outstandingQuery.data);
 
   function applyFilters() {
     const values = filterForm.getValues();
@@ -233,7 +234,7 @@ export function OutstandingPage() {
       <PosPagination
         page={page}
         totalPages={totalPages}
-        total={outstandingQuery.data?.meta.total}
+        total={getTotalCount(outstandingQuery.data)}
         limit={limit}
         pageSizeOptions={PAGE_SIZE_OPTIONS.orders}
         onPageChange={setPage}

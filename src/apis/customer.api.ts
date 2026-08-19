@@ -1,4 +1,5 @@
 import { axiosClient } from "@/lib/axios";
+import { normalizePaginated } from "@/lib/pagination";
 import { toQueryString } from "@/lib/queryParams";
 import type {
   Customer,
@@ -18,10 +19,10 @@ export interface ListCustomersParams {
 export async function listCustomers(
   params: ListCustomersParams = {},
 ): Promise<PaginatedResponse<Customer>> {
-  const { data } = await axiosClient.get<PaginatedResponse<Customer>>(
+  const { data } = await axiosClient.get<unknown>(
     `/api/customers${toQueryString(params)}`,
   );
-  return data;
+  return normalizePaginated<Customer>(data, params);
 }
 
 export interface ListOutstandingCustomersParams {
@@ -33,10 +34,10 @@ export interface ListOutstandingCustomersParams {
 export async function listOutstandingCustomers(
   params: ListOutstandingCustomersParams = {},
 ): Promise<PaginatedResponse<OutstandingItem>> {
-  const { data } = await axiosClient.get<PaginatedResponse<OutstandingItem>>(
+  const { data } = await axiosClient.get<unknown>(
     `/api/customers/outstanding${toQueryString(params)}`,
   );
-  return data;
+  return normalizePaginated<OutstandingItem>(data, params);
 }
 
 export async function getCustomer(id: string): Promise<Customer> {

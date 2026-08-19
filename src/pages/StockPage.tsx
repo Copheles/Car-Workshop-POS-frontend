@@ -29,21 +29,23 @@ import {
   PosSummaryCard,
   PosSummaryCards,
 } from "@/components/shared/pos/PosSummaryCards";
-import { PosToolbar, PosToolbarActions, PosToolbarGroup } from "@/components/shared/pos/PosToolbar";
+import { PosToolbar, PosToolbarGroup } from "@/components/shared/pos/PosToolbar";
 import { PosFilterSelect } from "@/components/shared/pos/PosFilterSelect";
 import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
 import { RestockModal } from "@/components/shared/pos/RestockModal";
 import { StockOutModal } from "@/components/shared/pos/StockOutModal";
 import { useAppliedSearch } from "@/hooks/useAppliedSearch";
 import { useAuth } from "@/hooks/useAuth";
+import { DateRangeErrorHint } from "@/components/shared/pos/DateRangeErrorHint";
+import { useUrlDateRangeParams } from "@/hooks/useUrlDateRangeParams";
 import {
   useUrlEnumParam,
   useUrlLimit,
   useUrlPage,
-  useUrlStringParam,
 } from "@/hooks/useUrlQuery";
 import { useInventoryBalance, useStockMovements } from "@/hooks/useStock";
 import { formatDate, formatMoney } from "@/lib/format";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 import { resetUrlPage } from "@/lib/urlQuery";
 
@@ -64,8 +66,16 @@ export function StockPage() {
   } = useAppliedSearch();
   const [page, setPage] = useUrlPage();
   const [limit, setLimit] = useUrlLimit(PAGE_SIZE.stock, PAGE_SIZE_OPTIONS.stock);
-  const [fromDate, setFromDate] = useUrlStringParam("from");
-  const [toDate, setToDate] = useUrlStringParam("to");
+  const {
+    fromDate,
+    toDate,
+    setFromDate,
+    setToDate,
+    clearFromDate,
+    clearToDate,
+    dateRangeValid,
+    dateRangeError,
+  } = useUrlDateRangeParams();
   const [movementFilter, setMovementFilter] = useUrlEnumParam<MovementFilter>(
     "scope",
     "ALL",
@@ -82,22 +92,25 @@ export function StockPage() {
   });
   const summary = summaryQuery.data?.summary;
 
-  const query = useStockMovements({
-    search: appliedSearch || undefined,
-    intakeOnly: movementFilter === "INTAKE" ? true : undefined,
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-    page,
-    limit,
-  });
+  const query = useStockMovements(
+    {
+      search: appliedSearch || undefined,
+      intakeOnly: movementFilter === "INTAKE" ? true : undefined,
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
+      page,
+      limit,
+    },
+    { enabled: dateRangeValid },
+  );
 
   const rows = query.data?.items ?? [];
-  const totalPages = query.data?.meta.totalPages ?? 1;
+  const totalPages = getTotalPages(query.data);
 
   function resetFilters() {
     setSearchInput("");
-    setFromDate("");
-    setToDate("");
+    clearFromDate();
+    clearToDate();
     setMovementFilter("ALL");
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -166,21 +179,22 @@ export function StockPage() {
         <h2 className="mb-3 text-lg font-bold text-foreground">
           {t("pos.stock.movementHistory")}
         </h2>
-        <PosToolbar>
-          <PosToolbarGroup>
+        <PosToolbar className="lg:flex-nowrap lg:items-end">
+          <PosToolbarGroup className="grid w-full gap-3 sm:grid-cols-2 lg:flex lg:flex-row lg:flex-nowrap lg:items-end lg:gap-3">
             <PosSearchBar
               value={searchInput}
               onChange={setSearchInput}
               onSubmit={submitSearch}
               onClear={resetSearch}
               placeholder={t("pos.stock.searchPlaceholder")}
-              className="w-full min-w-0 max-w-none lg:col-span-2"
+              className="min-w-0 w-full flex-1 lg:max-w-none sm:col-span-2 lg:col-auto"
             />
             <PosFilterSelect
               value={movementFilter}
               options={MOVEMENT_FILTERS}
               onChange={setMovementFilter}
               ariaLabel={t("pos.stock.movementScope")}
+              className="w-full shrink-0 sm:w-52 lg:w-44"
               getLabel={(value) =>
                 value === "ALL"
                   ? t("pos.stock.allMovements")
@@ -192,20 +206,26 @@ export function StockPage() {
               aria-label={t("pos.stock.dateFrom")}
               value={fromDate}
               onChange={(event) => setFromDate(event.target.value)}
+              className="h-9 w-full shrink-0 sm:w-auto lg:w-[11rem]"
             />
             <Input
               type="date"
               aria-label={t("pos.stock.dateTo")}
               value={toDate}
               onChange={(event) => setToDate(event.target.value)}
+              className="h-9 w-full shrink-0 sm:w-auto lg:w-[11rem]"
             />
-          </PosToolbarGroup>
-          <PosToolbarActions>
-            <Button variant="outline" size="sm" onClick={resetFilters}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 sm:col-span-2 lg:col-auto lg:ml-auto"
+              onClick={resetFilters}
+            >
               {t("pos.common.reset")}
             </Button>
-          </PosToolbarActions>
+          </PosToolbarGroup>
         </PosToolbar>
+        <DateRangeErrorHint message={dateRangeError} />
       </div>
 
       {query.isLoading && !query.data && <TableSkeleton rows={8} cols={8} />}
@@ -294,7 +314,7 @@ export function StockPage() {
       <PosPagination
         page={page}
         totalPages={totalPages}
-        total={query.data?.meta.total}
+        total={getTotalCount(query.data)}
         limit={limit}
         pageSizeOptions={PAGE_SIZE_OPTIONS.stock}
         onPageChange={setPage}

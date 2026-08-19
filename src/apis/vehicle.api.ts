@@ -1,4 +1,5 @@
 import { axiosClient } from "@/lib/axios";
+import { normalizePaginated } from "@/lib/pagination";
 import { toQueryString } from "@/lib/queryParams";
 import type {
   PaginatedResponse,
@@ -17,10 +18,10 @@ export interface ListVehiclesParams {
 export async function listVehicles(
   params: ListVehiclesParams = {},
 ): Promise<PaginatedResponse<Vehicle>> {
-  const { data } = await axiosClient.get<PaginatedResponse<Vehicle>>(
+  const { data } = await axiosClient.get<unknown>(
     `/api/vehicles${toQueryString(params)}`,
   );
-  return data;
+  return normalizePaginated<Vehicle>(data, params);
 }
 
 export async function getVehicle(id: string): Promise<Vehicle> {

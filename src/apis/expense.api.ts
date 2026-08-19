@@ -1,4 +1,5 @@
 import { axiosClient } from "@/lib/axios";
+import { normalizePaginated } from "@/lib/pagination";
 import { toQueryString } from "@/lib/queryParams";
 import type {
   Expense,
@@ -20,10 +21,10 @@ export interface ListExpensesParams {
 export async function listExpenses(
   params: ListExpensesParams = {},
 ): Promise<PaginatedResponse<Expense>> {
-  const { data } = await axiosClient.get<PaginatedResponse<Expense>>(
+  const { data } = await axiosClient.get<unknown>(
     `/api/expenses${toQueryString(params)}`,
   );
-  return data;
+  return normalizePaginated<Expense>(data, params);
 }
 
 export async function createExpense(input: ExpenseInput): Promise<Expense> {

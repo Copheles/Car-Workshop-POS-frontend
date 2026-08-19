@@ -13,19 +13,30 @@ import { PosPageShell } from "@/components/shared/pos/PosPageShell";
 import { StatCard } from "@/components/shared/pos/StatCard";
 import { PosToolbar, PosToolbarGroup } from "@/components/shared/pos/PosToolbar";
 import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
-import { useUrlStringParam } from "@/hooks/useUrlQuery";
+import { DateRangeErrorHint } from "@/components/shared/pos/DateRangeErrorHint";
+import { ProfitBreakdown } from "@/components/reports/ProfitBreakdown";
+import { useUrlDateRangeParams } from "@/hooks/useUrlDateRangeParams";
 import { useProfitReport } from "@/hooks/useReports";
 import { formatMoney } from "@/lib/format";
 
 export function ProfitReportPage() {
   const { t } = useTranslation();
-  const [fromDate, setFromDate] = useUrlStringParam("from");
-  const [toDate, setToDate] = useUrlStringParam("to");
+  const {
+    fromDate,
+    toDate,
+    setFromDate,
+    setToDate,
+    dateRangeValid,
+    dateRangeError,
+  } = useUrlDateRangeParams({ resetPage: false });
 
-  const query = useProfitReport({
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-  });
+  const query = useProfitReport(
+    {
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
+    },
+    { enabled: dateRangeValid },
+  );
   const data = query.data;
 
   return (
@@ -42,9 +53,7 @@ export function ProfitReportPage() {
             <Input
               type="date"
               value={fromDate}
-              onChange={(event) =>
-                setFromDate(event.target.value, { resetPage: false })
-              }
+              onChange={(event) => setFromDate(event.target.value)}
             />
           </label>
           <label className="grid gap-1 text-xs font-medium text-muted-foreground">
@@ -52,13 +61,12 @@ export function ProfitReportPage() {
             <Input
               type="date"
               value={toDate}
-              onChange={(event) =>
-                setToDate(event.target.value, { resetPage: false })
-              }
+              onChange={(event) => setToDate(event.target.value)}
             />
           </label>
         </PosToolbarGroup>
       </PosToolbar>
+      <DateRangeErrorHint message={dateRangeError} />
 
       {query.isLoading && !data && <TableSkeleton rows={4} cols={2} />}
       {query.isError && <ErrorState />}
@@ -99,76 +107,9 @@ export function ProfitReportPage() {
             />
           </div>
 
-          <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-card sm:p-6">
-            <h3 className="font-bold text-foreground">
-              {t("pos.profitReport.breakdown")}
-            </h3>
-            <dl className="mt-4 space-y-2.5 text-sm">
-              <SummaryRow
-                label={t("pos.profitReport.revenue")}
-                value={formatMoney(data.revenue)}
-              />
-              <SummaryRow
-                label={t("pos.profitReport.refunds")}
-                value={formatMoney(data.refunds)}
-                negative
-              />
-              <SummaryRow
-                label={t("pos.profitReport.netRevenue")}
-                value={formatMoney(data.netRevenue)}
-              />
-              <SummaryRow
-                label={t("pos.profitReport.cogs")}
-                value={formatMoney(data.cogs)}
-                negative
-              />
-              <SummaryRow
-                label={t("pos.profitReport.grossProfit")}
-                value={formatMoney(data.grossProfit)}
-              />
-              <SummaryRow
-                label={t("pos.reports.expenses")}
-                value={formatMoney(data.expenses)}
-                negative
-              />
-              <SummaryRow
-                label={t("pos.profitReport.netProfit")}
-                value={formatMoney(data.netProfit)}
-                strong
-              />
-            </dl>
-          </section>
+          <ProfitBreakdown data={data} />
         </div>
       )}
     </PosPageShell>
-  );
-}
-
-function SummaryRow({
-  label,
-  value,
-  negative,
-  strong,
-}: {
-  label: string;
-  value: string;
-  negative?: boolean;
-  strong?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd
-        className={
-          strong
-            ? "font-bold text-foreground"
-            : negative
-              ? "text-destructive"
-              : "text-foreground"
-        }
-      >
-        {negative ? `− ${value}` : value}
-      </dd>
-    </div>
   );
 }

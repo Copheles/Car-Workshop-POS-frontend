@@ -25,6 +25,7 @@ import {
 } from "@/components/shared/pos/PosDataTable";
 import { PosModal } from "@/components/shared/pos/PosModal";
 import { PosPageShell } from "@/components/shared/pos/PosPageShell";
+import { JobCardInfoSection } from "@/components/job-cards/JobCardInfoSection";
 import { ProductCombobox } from "@/components/shared/pos/ProductCombobox";
 import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
 import {
@@ -37,8 +38,8 @@ import {
 import { Select } from "@/components/ui/select";
 import { useJobCard, useJobCardMutations } from "@/hooks/useJobCards";
 import { useServiceCatalog } from "@/hooks/useServiceCatalog";
-import { formatDateTime, formatMoney } from "@/lib/format";
-import type { JobCardStatus, PaymentType } from "@/types/api";
+import { formatMoney } from "@/lib/format";
+import type { PaymentType } from "@/types/api";
 import {
   getJobCardInvoiceSchema,
   getJobCardLaborItemSchema,
@@ -47,14 +48,6 @@ import {
   type JobCardLaborItemFormValues,
   type JobCardPartItemFormValues,
 } from "@/validation/jobCard.validation";
-
-const EDITABLE_STATUSES: Array<Exclude<JobCardStatus, "INVOICED">> = [
-  "OPEN",
-  "IN_PROGRESS",
-  "WAITING_PARTS",
-  "COMPLETED",
-  "CANCELLED",
-];
 
 const PAYMENT_OPTIONS: Array<{ value: PaymentType; label: string }> = [
   { value: "CASH", label: "CASH" },
@@ -122,68 +115,15 @@ export function JobCardDetailPage() {
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className="rounded-xl border border-border/70 bg-card p-4 shadow-sm lg:col-span-2">
-          <dl className="grid gap-3 sm:grid-cols-2 text-sm">
-            <DetailRow
-              label={t("pos.jobCards.statusLabel")}
-              value={t(`pos.jobCards.status.${job.status}`)}
-            />
-            <DetailRow
-              label={t("pos.jobCards.openedAt")}
-              value={formatDateTime(job.openedAt)}
-            />
-            <DetailRow
-              label={t("pos.jobCards.complaint")}
-              value={job.complaint}
-            />
-            <DetailRow
-              label={t("pos.jobCards.diagnosis")}
-              value={job.diagnosis}
-            />
-            <DetailRow
-              label={t("pos.jobCards.odometerIn")}
-              value={job.odometerIn}
-            />
-            <DetailRow
-              label={t("pos.jobCards.notes")}
-              value={job.notes}
-            />
-            {job.order && (
-              <DetailRow
-                label={t("pos.orders.invoice")}
-                value={job.order.invoiceNumber}
-              />
-            )}
-          </dl>
-
-          {canEdit && (
-            <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-border/60 pt-4">
-              <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
-                {t("pos.jobCards.updateStatus")}
-                <Select
-                  value={job.status === "INVOICED" ? "COMPLETED" : job.status}
-                  onChange={(event) => {
-                    const status = event.target.value as Exclude<
-                      JobCardStatus,
-                      "INVOICED"
-                    >;
-                    mutations.update.mutate({
-                      id: job.id,
-                      input: { status },
-                    });
-                  }}
-                >
-                  {EDITABLE_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {t(`pos.jobCards.status.${status}`)}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <ApiErrorAlert error={mutations.update.error} />
-            </div>
-          )}
-        </section>
+        <JobCardInfoSection
+          job={job}
+          canEdit={Boolean(canEdit)}
+          isPending={mutations.update.isPending}
+          error={mutations.update.error}
+          onSave={(input) =>
+            mutations.update.mutate({ id: job.id, input })
+          }
+        />
 
         <section className="rounded-xl border border-border/70 bg-card p-4 shadow-sm">
           <h3 className="mb-3 text-sm font-bold text-foreground">

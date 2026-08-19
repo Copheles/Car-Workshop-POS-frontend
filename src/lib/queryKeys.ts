@@ -98,4 +98,8 @@ export const queryKeys = {
     list: (params: ListExpensesParams) =>
       [...queryKeys.expenses.all, "list", params] as const,
   },
+  settings: {
+    all: ["settings"] as const,
+    store: () => [...queryKeys.settings.all, "store"] as const,
+  },
 } as const;

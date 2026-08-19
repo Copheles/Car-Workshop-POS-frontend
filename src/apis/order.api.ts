@@ -1,4 +1,5 @@
 import { axiosClient } from "@/lib/axios";
+import { normalizePaginated } from "@/lib/pagination";
 import { toQueryString } from "@/lib/queryParams";
 import type {
   OrderDetail,
@@ -23,10 +24,10 @@ export interface ListOrdersParams {
 export async function listOrders(
   params: ListOrdersParams = {},
 ): Promise<PaginatedResponse<OrderListItem>> {
-  const { data } = await axiosClient.get<PaginatedResponse<OrderListItem>>(
+  const { data } = await axiosClient.get<unknown>(
     `/api/orders${toQueryString(params)}`,
   );
-  return data;
+  return normalizePaginated<OrderListItem>(data, params);
 }
 
 export async function getOrder(id: string): Promise<OrderDetail> {

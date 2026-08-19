@@ -32,3 +32,14 @@ export async function logout(): Promise<{ ok: boolean }> {
     clearCsrfToken();
   }
 }
+
+export async function changePassword(input: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ ok: boolean }> {
+  const { data } = await axiosClient.patch<{ ok: boolean }>(
+    "/auth/password",
+    input,
+  );
+  return data;
+}

@@ -1,4 +1,5 @@
 import { axiosClient } from "@/lib/axios";
+import { normalizePaginated } from "@/lib/pagination";
 import { toQueryString } from "@/lib/queryParams";
 import type { PaginatedResponse } from "@/types/api";
 
@@ -65,10 +66,10 @@ export interface ListStockMovementsParams {
 export async function listStockMovements(
   params: ListStockMovementsParams = {},
 ): Promise<PaginatedResponse<StockMovement>> {
-  const { data } = await axiosClient.get<PaginatedResponse<StockMovement>>(
+  const { data } = await axiosClient.get<unknown>(
     `/api/stock-movements${toQueryString(params)}`,
   );
-  return data;
+  return normalizePaginated<StockMovement>(data, params);
 }
 
 export async function createStockMovement(

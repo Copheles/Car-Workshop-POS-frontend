@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -6,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Loader2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import {
   EmptyState,
@@ -32,9 +38,16 @@ import { PosPagination } from "@/components/shared/pos/PosPagination";
 import { PosFilterSelect } from "@/components/shared/pos/PosFilterSelect";
 import { PosSearchBar } from "@/components/shared/pos/PosSearchBar";
 import { PosToaster, usePosToast } from "@/components/shared/pos/PosToast";
-import { PosToolbar, PosToolbarActions, PosToolbarGroup } from "@/components/shared/pos/PosToolbar";
+import {
+  PosToolbar,
+  PosToolbarActions,
+  PosToolbarGroup,
+} from "@/components/shared/pos/PosToolbar";
 import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
 import { OrderStatusBadge } from "@/components/shared/pos/OrderStatusBadge";
+import { ReceiptItemLines } from "@/components/receipt/ReceiptItemLines";
+import { ReceiptPrintStyle } from "@/components/receipt/ReceiptPrintStyle";
+import { useReceiptPrintSettings } from "@/hooks/useReceiptPrintSettings";
 import { useUrlEnumParam, useUrlLimit, useUrlPage } from "@/hooks/useUrlQuery";
 import {
   useOrder,
@@ -54,25 +67,26 @@ import {
   type PaymentFilter,
 } from "@/lib/listFilters";
 import type { OrderStatus, PaymentType } from "@/types/api";
-import {
-  getOrderCashierName,
-  getOrderDate,
-  getOrderTotals,
-} from "@/lib/order";
+import { getOrderCashierName, getOrderDate, getOrderTotals } from "@/lib/order";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
-import {
-  readUrlString,
-  resetUrlPage,
-  writeUrlString,
-} from "@/lib/urlQuery";
+import { readUrlString, resetUrlPage, writeUrlString } from "@/lib/urlQuery";
 import type { OrderDetail, OrderListItem, OrderReceipt } from "@/types/api";
 import { cn } from "@/lib/utils";
 import {
+  getDateRangeFilterError,
   getDateRangeFilterSchema,
+  isDateRangeFilterValid,
   type DateRangeFilterValues,
 } from "@/validation/filter.validation";
 
-const PAYMENT_OPTIONS: PaymentType[] = ["CASH", "KBZPAY", "WAVEPAY", "CARD", "BANKING"];
+const PAYMENT_OPTIONS: PaymentType[] = [
+  "CASH",
+  "KBZPAY",
+  "WAVEPAY",
+  "CARD",
+  "BANKING",
+];
 
 export function OrdersPage() {
   const { t } = useTranslation();
@@ -119,7 +133,7 @@ export function OrdersPage() {
   const fromDate = readUrlString(searchParams, "from", defaultFrom);
   const toDate = readUrlString(searchParams, "to", defaultTo);
 
-  const filterSchema = useMemo(() => getDateRangeFilterSchema(), []);
+  const filterSchema = useMemo(() => getDateRangeFilterSchema(t), [t]);
   const filterForm = useForm<DateRangeFilterValues>({
     resolver: zodResolver(filterSchema),
     defaultValues: {
@@ -154,16 +168,21 @@ export function OrdersPage() {
     );
   }, [mode, useToday, setSearchParams]);
 
-  const ordersQuery = useOrders({
-    search: appliedSearch || undefined,
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-    paymentType: paymentFilterToApi(paymentFilter),
-    status: statusParam,
-    customerId: customerId || undefined,
-    page,
-    limit,
-  });
+  const dateRangeValid = isDateRangeFilterValid(t, fromDate, toDate);
+
+  const ordersQuery = useOrders(
+    {
+      search: appliedSearch || undefined,
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
+      paymentType: paymentFilterToApi(paymentFilter),
+      status: statusParam,
+      customerId: customerId || undefined,
+      page,
+      limit,
+    },
+    { enabled: dateRangeValid },
+  );
 
   const detailQuery = useOrder(selectedId);
   const receiptQuery = useOrderReceipt(showReceipt ? selectedId : null);
@@ -181,7 +200,7 @@ export function OrdersPage() {
       : t("pos.orders.todayDescription");
 
   const rows = ordersQuery.data?.items ?? [];
-  const totalPages = ordersQuery.data?.meta.totalPages ?? 1;
+  const totalPages = getTotalPages(ordersQuery.data);
 
   function handleComplete(id: string) {
     updateStatus.mutate(
@@ -282,6 +301,17 @@ export function OrdersPage() {
   }
 
   function updateDateParam(key: "from" | "to", value: string) {
+    const nextFrom = key === "from" ? value : fromDate;
+    const nextTo = key === "to" ? value : toDate;
+    if (!isDateRangeFilterValid(t, nextFrom, nextTo)) {
+      filterForm.setError("toDate", {
+        message:
+          getDateRangeFilterError(t, nextFrom, nextTo) ??
+          t("pos.validation.dateRangeOrder"),
+      });
+      return;
+    }
+    filterForm.clearErrors("toDate");
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       const defaultValue = key === "from" ? defaultFrom : defaultTo;
@@ -339,6 +369,7 @@ export function OrdersPage() {
                       }}
                     />
                   </FormControl>
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -400,7 +431,10 @@ export function OrdersPage() {
                   </>
                 }
                 fields={[
-                  { label: t("pos.orders.payment"), value: row.paymentType ?? "-" },
+                  {
+                    label: t("pos.orders.payment"),
+                    value: row.paymentType ?? "-",
+                  },
                   {
                     label: "Paid",
                     value: formatMoney(row.paidTotal ?? 0),
@@ -431,16 +465,30 @@ export function OrdersPage() {
             <PosTable>
               <PosTableHead>
                 <tr>
-                  <PosTableHeaderCell>{t("pos.orders.invoice")}</PosTableHeaderCell>
-                  <PosTableHeaderCell>{t("pos.orders.customer")}</PosTableHeaderCell>
-                  <PosTableHeaderCell>{t("pos.orders.total")}</PosTableHeaderCell>
+                  <PosTableHeaderCell>
+                    {t("pos.orders.invoice")}
+                  </PosTableHeaderCell>
+                  <PosTableHeaderCell>
+                    {t("pos.orders.customer")}
+                  </PosTableHeaderCell>
+                  <PosTableHeaderCell>
+                    {t("pos.orders.total")}
+                  </PosTableHeaderCell>
                   <PosTableHeaderCell>Paid</PosTableHeaderCell>
                   <PosTableHeaderCell>Balance</PosTableHeaderCell>
                   <PosTableHeaderCell>Refunded</PosTableHeaderCell>
-                  <PosTableHeaderCell>{t("pos.orders.payment")}</PosTableHeaderCell>
-                  <PosTableHeaderCell>{t("pos.orders.status")}</PosTableHeaderCell>
-                  <PosTableHeaderCell>{t("pos.sale.orderNotes")}</PosTableHeaderCell>
-                  <PosTableHeaderCell>{t("pos.orders.date")}</PosTableHeaderCell>
+                  <PosTableHeaderCell>
+                    {t("pos.orders.payment")}
+                  </PosTableHeaderCell>
+                  <PosTableHeaderCell>
+                    {t("pos.orders.status")}
+                  </PosTableHeaderCell>
+                  <PosTableHeaderCell>
+                    {t("pos.sale.orderNotes")}
+                  </PosTableHeaderCell>
+                  <PosTableHeaderCell>
+                    {t("pos.orders.date")}
+                  </PosTableHeaderCell>
                   <PosTableHeaderCell />
                 </tr>
               </PosTableHead>
@@ -452,9 +500,15 @@ export function OrdersPage() {
                     </PosTableCell>
                     <PosTableCell>{row.customerName}</PosTableCell>
                     <PosTableCell>{formatMoney(row.netTotal)}</PosTableCell>
-                    <PosTableCell>{formatMoney(row.paidTotal ?? 0)}</PosTableCell>
-                    <PosTableCell>{formatMoney(row.balanceDue ?? 0)}</PosTableCell>
-                    <PosTableCell>{formatMoney(row.refundedTotal ?? 0)}</PosTableCell>
+                    <PosTableCell>
+                      {formatMoney(row.paidTotal ?? 0)}
+                    </PosTableCell>
+                    <PosTableCell>
+                      {formatMoney(row.balanceDue ?? 0)}
+                    </PosTableCell>
+                    <PosTableCell>
+                      {formatMoney(row.refundedTotal ?? 0)}
+                    </PosTableCell>
                     <PosTableCell>{row.paymentType ?? "-"}</PosTableCell>
                     <PosTableCell>
                       <OrderStatusBadge status={row.status} />
@@ -488,7 +542,7 @@ export function OrdersPage() {
       <PosPagination
         page={page}
         totalPages={totalPages}
-        total={ordersQuery.data?.meta.total}
+        total={getTotalCount(ordersQuery.data)}
         limit={limit}
         pageSizeOptions={PAGE_SIZE_OPTIONS.orders}
         onPageChange={setPage}
@@ -806,7 +860,11 @@ function OrderDetailView({ order }: { order: OrderDetail }) {
         />
         <TotalsRow label="Paid" value={formatMoney(paidTotal)} />
         {refundedTotal > 0 && (
-          <TotalsRow label="Refunded" value={formatMoney(refundedTotal)} negative />
+          <TotalsRow
+            label="Refunded"
+            value={formatMoney(refundedTotal)}
+            negative
+          />
         )}
         {balanceDue > 0 && (
           <TotalsRow label="Balance Due" value={formatMoney(balanceDue)} />
@@ -819,11 +877,18 @@ function OrderDetailView({ order }: { order: OrderDetail }) {
             Payments
           </p>
           {order.payments.map((entry) => (
-            <div key={entry.id} className="flex items-center justify-between text-sm">
+            <div
+              key={entry.id}
+              className="flex items-center justify-between text-sm"
+            >
               <span className="text-muted-foreground">
                 {entry.paymentType} · {formatDateTime(entry.createdAt)}
               </span>
-              <span className="font-medium">{formatMoney(toMoney(entry.paidAmount) - toMoney(entry.changeAmount))}</span>
+              <span className="font-medium">
+                {formatMoney(
+                  toMoney(entry.paidAmount) - toMoney(entry.changeAmount),
+                )}
+              </span>
             </div>
           ))}
         </div>
@@ -835,7 +900,10 @@ function OrderDetailView({ order }: { order: OrderDetail }) {
             Refunds
           </p>
           {order.refunds.map((entry) => (
-            <div key={entry.id} className="flex items-center justify-between text-sm">
+            <div
+              key={entry.id}
+              className="flex items-center justify-between text-sm"
+            >
               <span className="text-muted-foreground">
                 {entry.paymentType} · {formatDateTime(entry.createdAt)}
               </span>
@@ -887,12 +955,24 @@ function AddPaymentModal({
         : null;
 
   return (
-    <PosModal title="Add Payment" description={order.invoiceNumber} onClose={onClose} closeLabel="Close">
+    <PosModal
+      title="Add Payment"
+      description={order.invoiceNumber}
+      onClose={onClose}
+      closeLabel="Close"
+    >
       <div className="mt-4 space-y-4">
         <InfoTile label="Balance Due" value={formatMoney(balanceDue)} />
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground">Payment Type</label>
-          <Select value={paymentType} onChange={(event) => setPaymentType(event.target.value as PaymentType)}>
+          <label className="text-xs font-semibold text-muted-foreground">
+            Payment Type
+          </label>
+          <Select
+            value={paymentType}
+            onChange={(event) =>
+              setPaymentType(event.target.value as PaymentType)
+            }
+          >
             {PAYMENT_OPTIONS.map((option) => (
               <option key={option} value={option}>
                 {option}
@@ -901,22 +981,50 @@ function AddPaymentModal({
           </Select>
         </div>
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground">Paid Amount</label>
-          <Input type="number" min={0} max={balanceDue} value={paidAmount} onChange={(event) => setPaidAmount(event.target.value)} />
-          {amountError && <p className="text-xs font-medium text-destructive">{amountError}</p>}
+          <label className="text-xs font-semibold text-muted-foreground">
+            Paid Amount
+          </label>
+          <Input
+            type="number"
+            min={0}
+            max={balanceDue}
+            value={paidAmount}
+            onChange={(event) => setPaidAmount(event.target.value)}
+          />
+          {amountError && (
+            <p className="text-xs font-medium text-destructive">
+              {amountError}
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground">Note</label>
-          <Input value={note} onChange={(event) => setNote(event.target.value)} />
+          <label className="text-xs font-semibold text-muted-foreground">
+            Note
+          </label>
+          <Input
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
         </div>
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={saving}
+          >
             Cancel
           </Button>
           <Button
             type="button"
             disabled={Boolean(amountError) || saving}
-            onClick={() => onSubmit({ paymentType, paidAmount: amount, note: note.trim() || null })}
+            onClick={() =>
+              onSubmit({
+                paymentType,
+                paidAmount: amount,
+                note: note.trim() || null,
+              })
+            }
           >
             {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
             Save
@@ -945,8 +1053,15 @@ function RefundModal({
   const refundableItems = getRefundableItems(order);
   const [paymentType, setPaymentType] = useState<PaymentType>("CASH");
   const [note, setNote] = useState("");
-  const [lines, setLines] = useState<Record<string, { quantity: string; restock: boolean }>>(() =>
-    Object.fromEntries(refundableItems.map((item) => [item.id, { quantity: "0", restock: true }])),
+  const [lines, setLines] = useState<
+    Record<string, { quantity: string; restock: boolean }>
+  >(() =>
+    Object.fromEntries(
+      refundableItems.map((item) => [
+        item.id,
+        { quantity: "0", restock: true },
+      ]),
+    ),
   );
 
   const selectedItems = refundableItems
@@ -961,19 +1076,34 @@ function RefundModal({
     })
     .filter((entry) => entry.quantity > 0);
 
-  const hasInvalidQty = selectedItems.some((entry) => entry.quantity > entry.item.refundableQty);
+  const hasInvalidQty = selectedItems.some(
+    (entry) => entry.quantity > entry.item.refundableQty,
+  );
   const totalRefund = selectedItems.reduce((sum, entry) => {
     const unitRefund = toMoney(entry.item.lineTotal) / entry.item.quantity;
     return sum + unitRefund * entry.quantity;
   }, 0);
 
   return (
-    <PosModal title="Refund" description={order.invoiceNumber} onClose={onClose} closeLabel="Close" wide>
+    <PosModal
+      title="Refund"
+      description={order.invoiceNumber}
+      onClose={onClose}
+      closeLabel="Close"
+      wide
+    >
       <div className="mt-4 space-y-4">
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-muted-foreground">Refund Type</label>
-            <Select value={paymentType} onChange={(event) => setPaymentType(event.target.value as PaymentType)}>
+            <label className="text-xs font-semibold text-muted-foreground">
+              Refund Type
+            </label>
+            <Select
+              value={paymentType}
+              onChange={(event) =>
+                setPaymentType(event.target.value as PaymentType)
+              }
+            >
               {PAYMENT_OPTIONS.map((option) => (
                 <option key={option} value={option}>
                   {option}
@@ -993,11 +1123,17 @@ function RefundModal({
             {refundableItems.map((item) => {
               const line = lines[item.id] ?? { quantity: "0", restock: true };
               const quantity = Math.floor(Number(line.quantity));
-              const invalid = Number.isFinite(quantity) && quantity > item.refundableQty;
+              const invalid =
+                Number.isFinite(quantity) && quantity > item.refundableQty;
               return (
-                <div key={item.id} className="grid grid-cols-[1fr_6rem_5rem] items-center gap-2 px-3 py-2">
+                <div
+                  key={item.id}
+                  className="grid grid-cols-[1fr_6rem_5rem] items-center gap-2 px-3 py-2"
+                >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{item.productName}</p>
+                    <p className="truncate text-sm font-medium">
+                      {item.productName}
+                    </p>
                     <p className="text-xs text-muted-foreground">
                       Refundable: {item.refundableQty}
                     </p>
@@ -1033,11 +1169,21 @@ function RefundModal({
           </div>
         </div>
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground">Note</label>
-          <Input value={note} onChange={(event) => setNote(event.target.value)} />
+          <label className="text-xs font-semibold text-muted-foreground">
+            Note
+          </label>
+          <Input
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
         </div>
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={saving}
+          >
             Cancel
           </Button>
           <Button
@@ -1068,13 +1214,28 @@ function ReceiptView({ receipt }: { receipt: OrderReceipt }) {
   const { t } = useTranslation();
   const totals = receipt.totals;
   const payment = receipt.payments?.[0];
+  const { paperWidthMm, isA4 } = useReceiptPrintSettings();
 
   return (
     <div
       id="receipt-print"
       className="mx-auto max-w-sm rounded-xl border border-dashed border-border bg-card px-5 py-5 text-sm"
+      style={
+        {
+          "--receipt-paper-width": `${paperWidthMm}mm`,
+          maxWidth: `${paperWidthMm}mm`,
+        } as CSSProperties
+      }
     >
+      <ReceiptPrintStyle paperWidthMm={paperWidthMm} isA4={isA4} />
       <div className="text-center">
+        <div className="mx-auto mb-2 h-10 w-10 overflow-hidden rounded-full">
+          <img
+            src="/receipt-logo.png"
+            alt="Receipt logo"
+            className="h-full w-full scale-150 object-cover object-center"
+          />
+        </div>
         <p className="text-base font-bold text-foreground">
           {receipt.shopInfo.name}
         </p>
@@ -1094,7 +1255,9 @@ function ReceiptView({ receipt }: { receipt: OrderReceipt }) {
 
       <div className="space-y-1 text-xs">
         <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">{t("pos.orders.invoice")}</span>
+          <span className="text-muted-foreground">
+            {t("pos.orders.invoice")}
+          </span>
           <span className="font-medium text-foreground">
             {receipt.invoiceNumber}
           </span>
@@ -1106,13 +1269,17 @@ function ReceiptView({ receipt }: { receipt: OrderReceipt }) {
           </span>
         </div>
         <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">{t("pos.orders.customer")}</span>
+          <span className="text-muted-foreground">
+            {t("pos.orders.customer")}
+          </span>
           <span className="font-medium text-foreground">
             {receipt.customer.name}
           </span>
         </div>
         <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">{t("pos.orders.cashier")}</span>
+          <span className="text-muted-foreground">
+            {t("pos.orders.cashier")}
+          </span>
           <span className="font-medium text-foreground">
             {getOrderCashierName(receipt.cashier)}
           </span>
@@ -1121,22 +1288,7 @@ function ReceiptView({ receipt }: { receipt: OrderReceipt }) {
 
       <div className="my-3 border-t border-dashed border-border" />
 
-      <ul className="space-y-2">
-        {receipt.items.map((item, idx) => (
-          <li key={idx} className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate text-foreground">{item.productName}</p>
-              <p className="text-xs tabular-nums text-muted-foreground">
-                {item.quantity} {"\u00d7"}{" "}
-                {formatMoney(toMoney(item.unitPrice) - toMoney(item.discount))}
-              </p>
-            </div>
-            <span className="shrink-0 font-medium tabular-nums text-foreground">
-              {formatMoney(item.totalAmount)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <ReceiptItemLines items={receipt.items} />
 
       <div className="my-3 border-t border-dashed border-border" />
 

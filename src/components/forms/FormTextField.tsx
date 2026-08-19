@@ -16,6 +16,8 @@ interface FormTextFieldProps<T extends FieldValues> {
   type?: string;
   placeholder?: string;
   min?: number;
+  max?: number;
+  disabled?: boolean;
   size?: "default" | "sm";
   labelClassName?: string;
   itemClassName?: string;
@@ -29,6 +31,8 @@ export function FormTextField<T extends FieldValues>({
   type = "text",
   placeholder,
   min,
+  max,
+  disabled = false,
   size = "default",
   labelClassName,
   itemClassName,
@@ -52,11 +56,10 @@ export function FormTextField<T extends FieldValues>({
             <Input
               type={type}
               min={min}
+              max={max}
+              disabled={disabled}
               placeholder={placeholder}
-              className={cn(
-                size === "sm" && "h-9 text-xs",
-                inputClassName,
-              )}
+              className={cn(size === "sm" && "h-9 text-xs", inputClassName)}
               {...field}
               value={field.value ?? ""}
               onChange={(event) => {

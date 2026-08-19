@@ -1,4 +1,5 @@
 import { axiosClient } from "@/lib/axios";
+import { normalizePaginated } from "@/lib/pagination";
 import { toQueryString } from "@/lib/queryParams";
 import type {
   PaginatedResponse,
@@ -17,10 +18,10 @@ export interface ListSuppliersParams {
 export async function listSuppliers(
   params: ListSuppliersParams = {},
 ): Promise<PaginatedResponse<Supplier>> {
-  const { data } = await axiosClient.get<PaginatedResponse<Supplier>>(
+  const { data } = await axiosClient.get<unknown>(
     `/api/suppliers${toQueryString(params)}`,
   );
-  return data;
+  return normalizePaginated<Supplier>(data, params);
 }
 
 export async function getSupplier(id: string): Promise<Supplier> {

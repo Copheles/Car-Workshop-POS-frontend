@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { Package, Receipt, TrendingUp, Wallet } from "lucide-react";
-import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import {
   EmptyState,
@@ -31,9 +31,12 @@ import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
 import { useUrlLimit, useUrlPage, useUrlStringParam } from "@/hooks/useUrlQuery";
 import { useSalesReport } from "@/hooks/useReports";
 import { formatMoney, todayISO } from "@/lib/format";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 import {
+  getDateRangeFilterError,
   getDateRangeFilterSchema,
+  isDateRangeFilterValid,
   type DateRangeFilterValues,
 } from "@/validation/filter.validation";
 
@@ -49,7 +52,7 @@ export function SaleReportPage() {
   const [fromDate, setFromDate] = useUrlStringParam("from", defaultFrom);
   const [toDate, setToDate] = useUrlStringParam("to", defaultTo);
 
-  const filterSchema = useMemo(() => getDateRangeFilterSchema(), []);
+  const filterSchema = useMemo(() => getDateRangeFilterSchema(t), [t]);
   const filterForm = useForm<DateRangeFilterValues>({
     resolver: zodResolver(filterSchema),
     defaultValues: {
@@ -62,16 +65,47 @@ export function SaleReportPage() {
     filterForm.reset({ fromDate, toDate });
   }, [fromDate, toDate, filterForm]);
 
-  const query = useSalesReport({
-    fromDate: fromDate || defaultFrom,
-    toDate: toDate || defaultTo,
-    page,
-    limit: limit,
-  });
+  const dateRangeValid = isDateRangeFilterValid(t, fromDate, toDate);
+
+  const query = useSalesReport(
+    {
+      fromDate: fromDate || defaultFrom,
+      toDate: toDate || defaultTo,
+      page,
+      limit: limit,
+    },
+    { enabled: dateRangeValid },
+  );
+
+  function updateFromDate(value: string) {
+    if (!isDateRangeFilterValid(t, value, toDate)) {
+      filterForm.setError("toDate", {
+        message:
+          getDateRangeFilterError(t, value, toDate) ??
+          t("pos.validation.dateRangeOrder"),
+      });
+      return;
+    }
+    filterForm.clearErrors("toDate");
+    setFromDate(value);
+  }
+
+  function updateToDate(value: string) {
+    if (!isDateRangeFilterValid(t, fromDate, value)) {
+      filterForm.setError("toDate", {
+        message:
+          getDateRangeFilterError(t, fromDate, value) ??
+          t("pos.validation.dateRangeOrder"),
+      });
+      return;
+    }
+    filterForm.clearErrors("toDate");
+    setToDate(value);
+  }
 
   const rows = query.data?.items ?? [];
   const summary = query.data?.summary;
-  const totalPages = query.data?.meta.totalPages ?? 1;
+  const totalPages = getTotalPages(query.data);
 
   return (
     <PosPageShell>
@@ -97,7 +131,7 @@ export function SaleReportPage() {
                       {...field}
                       onChange={(event) => {
                         field.onChange(event);
-                        setFromDate(event.target.value);
+                        updateFromDate(event.target.value);
                       }}
                     />
                   </FormControl>
@@ -118,10 +152,11 @@ export function SaleReportPage() {
                       {...field}
                       onChange={(event) => {
                         field.onChange(event);
-                        setToDate(event.target.value);
+                        updateToDate(event.target.value);
                       }}
                     />
                   </FormControl>
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -258,7 +293,7 @@ export function SaleReportPage() {
       <PosPagination
         page={page}
         totalPages={totalPages}
-        total={query.data?.meta.total}
+        total={getTotalCount(query.data)}
         limit={limit}
         pageSizeOptions={PAGE_SIZE_OPTIONS.reports}
         onPageChange={setPage}

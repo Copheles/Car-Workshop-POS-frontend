@@ -301,6 +301,32 @@
     position: absolute;
     left: 0;
     top: 0;
-    width: 100%;
+    width: var(--receipt-paper-width, 58mm);
+    max-width: var(--receipt-paper-width, 58mm);
+    margin: 0;
+    padding: 0;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  #receipt-print * {
+    color: #000 !important;
+    background-color: transparent !important;
+    border-color: #000 !important;
+  }
+
+  #receipt-print img {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #receipt-print .receipt-item-name {
+    overflow: visible;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 }

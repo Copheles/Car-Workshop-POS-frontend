@@ -54,9 +54,11 @@ export function PosTableBody({
 export function PosTableRow({
   children,
   className,
+  onClick,
 }: {
   children: React.ReactNode;
   className?: string;
+  onClick?: React.MouseEventHandler<HTMLTableRowElement>;
 }) {
   return (
     <tr
@@ -64,6 +66,7 @@ export function PosTableRow({
         "border-t border-border/70 transition-colors hover:bg-primary/[0.03] dark:hover:bg-primary/[0.06]",
         className,
       )}
+      onClick={onClick}
     >
       {children}
     </tr>

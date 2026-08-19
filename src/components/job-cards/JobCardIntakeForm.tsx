@@ -1,9 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   useForm,
+  type FieldPath,
   type FieldValues,
   type UseFormReturn,
 } from "react-hook-form";
+
+type JobCommonFieldValues = FieldValues & {
+  complaint: string;
+  diagnosis?: string;
+  notes?: string;
+  odometerIn?: number | null;
+};
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { ChevronDown } from "lucide-react";
@@ -42,7 +50,10 @@ function normalizePlate(plate: string): string {
   return plate.trim().toUpperCase();
 }
 
-function findExactPlateMatch(plate: string, vehicles: Vehicle[]): Vehicle | null {
+function findExactPlateMatch(
+  plate: string,
+  vehicles: Vehicle[],
+): Vehicle | null {
   const normalized = normalizePlate(plate);
   if (!normalized) {
     return null;
@@ -249,7 +260,7 @@ export function JobCardIntakeForm({
                   </FormItem>
                 )}
               />
-              <JobCommonFields form={existingForm as UseFormReturn<FieldValues>} />
+              <JobCommonFields form={existingForm} />
               <ApiErrorAlert error={error} />
               <FormActions isPending={isPending} onClose={onClose} />
             </form>
@@ -325,7 +336,7 @@ export function JobCardIntakeForm({
                 />
               </div>
 
-              <JobCommonFields form={intakeForm as UseFormReturn<FieldValues>} />
+              <JobCommonFields form={intakeForm} />
               <ApiErrorAlert error={error} />
               <FormActions isPending={isPending} onClose={onClose} />
             </form>
@@ -336,36 +347,36 @@ export function JobCardIntakeForm({
   );
 }
 
-function JobCommonFields({
+function JobCommonFields<T extends JobCommonFieldValues>({
   form,
 }: {
-  form: UseFormReturn<FieldValues>;
+  form: UseFormReturn<T>;
 }) {
   const { t } = useTranslation();
   return (
     <>
       <FormTextareaField
         control={form.control}
-        name="complaint"
+        name={"complaint" as FieldPath<T>}
         label={t("pos.jobCards.complaint")}
         rows={3}
       />
       <FormTextareaField
         control={form.control}
-        name="diagnosis"
+        name={"diagnosis" as FieldPath<T>}
         label={t("pos.jobCards.diagnosis")}
         rows={2}
       />
       <FormTextField
         control={form.control}
-        name="odometerIn"
+        name={"odometerIn" as FieldPath<T>}
         label={t("pos.jobCards.odometerIn")}
         type="number"
         min={0}
       />
       <FormTextareaField
         control={form.control}
-        name="notes"
+        name={"notes" as FieldPath<T>}
         label={t("pos.jobCards.notes")}
         rows={2}
       />

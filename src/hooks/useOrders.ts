@@ -16,13 +16,17 @@ import { queryKeys } from "@/lib/queryKeys";
 import { todayISO } from "@/lib/format";
 import { useAuth } from "@/hooks/useAuth";
 
-export function useOrders(params: ListOrdersParams) {
+export function useOrders(
+  params: ListOrdersParams,
+  options: { enabled?: boolean } = {},
+) {
   const { isAuthenticated } = useAuth();
+  const { enabled = true } = options;
   return useQuery({
     queryKey: queryKeys.orders.list(params),
     queryFn: () => listOrders(params),
     staleTime: STALE_TIME.transactional,
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && enabled,
     placeholderData: (prev) => prev,
   });
 }
@@ -111,7 +115,7 @@ export function useTodayOrderCount() {
     queryKey: queryKeys.orders.todayCount(today),
     queryFn: () =>
       listOrders({ fromDate: today, toDate: today, page: 1, limit: 1 }),
-    select: (data) => data.meta.total,
+    select: (data) => data.meta?.total ?? 0,
     staleTime: STALE_TIME.transactional,
     enabled: isAuthenticated,
   });

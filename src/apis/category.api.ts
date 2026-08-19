@@ -1,4 +1,5 @@
 import { axiosClient } from "@/lib/axios";
+import { normalizePaginated } from "@/lib/pagination";
 import { toQueryString } from "@/lib/queryParams";
 import type { Category, CategoryInput, PaginatedResponse } from "@/types/api";
 
@@ -12,12 +13,11 @@ export interface ListCategoriesParams {
 }
 
 function normalizeCategories(
-  data: Category[] | PaginatedResponse<Category>,
+  data: unknown,
   params: ListCategoriesParams,
 ): PaginatedResponse<Category> {
-  const rawItems = Array.isArray(data) ? data : data.items;
+  let items = normalizePaginated<Category>(data, params).items;
 
-  let items = rawItems;
   if (params.type) {
     items = items.filter((c) => c.type === params.type);
   }
@@ -48,9 +48,9 @@ function normalizeCategories(
 export async function listCategories(
   params: ListCategoriesParams = {},
 ): Promise<PaginatedResponse<Category>> {
-  const { data } = await axiosClient.get<
-    Category[] | PaginatedResponse<Category>
-  >(`/api/categories${toQueryString(params)}`);
+  const { data } = await axiosClient.get<unknown>(
+    `/api/categories${toQueryString(params)}`,
+  );
   return normalizeCategories(data, params);
 }
 

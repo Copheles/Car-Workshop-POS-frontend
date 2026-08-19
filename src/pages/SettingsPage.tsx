@@ -1,17 +1,428 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
-import { EmptyState, PageHeader } from "@/components/shared/PageStates";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2 } from "lucide-react";
+import { changePassword } from "@/apis/auth.api";
+import { getStoreSettings, updateStoreSettings } from "@/apis/settings.api";
+import { ApiErrorAlert } from "@/components/forms/ApiErrorAlert";
+import { FormSelect } from "@/components/forms/FormSelect";
+import { FormTextField } from "@/components/forms/FormTextField";
+import { FormTextareaField } from "@/components/forms/FormTextareaField";
+import { ProductExcelPanel } from "@/components/forms/ProductExcelPanel";
+import { DatabaseBackupPanel } from "@/components/settings/DatabaseBackupPanel";
+import { SettingsAccordionSection } from "@/components/settings/SettingsAccordionSection";
+import { SettingsToolbar } from "@/components/settings/SettingsToolbar";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { useAuth } from "@/hooks/useAuth";
+import { useReceiptPrintSettings } from "@/hooks/useReceiptPrintSettings";
+import { queryKeys } from "@/lib/queryKeys";
+import {
+  FALLBACK_PAPER_WIDTH_MM,
+  RECEIPT_PAPER_LIMITS,
+  type ReceiptPaperSetting,
+} from "@/lib/printSettingsStorage";
 import { PosPageShell } from "@/components/shared/pos/PosPageShell";
+import {
+  getPasswordSchema,
+  getReceiptPaperSchema,
+  getShopSettingsSchema,
+  RECEIPT_PAPER_WIDTH_PRESETS,
+  type PasswordFormValues,
+  type ReceiptPaperFormValues,
+  type ShopSettingsFormValues,
+} from "@/validation/settings.validation";
+
+type SettingsSectionId =
+  "general" | "localDevice" | "shopInfo" | "catalogExcel" | "databaseBackup";
+
+function SuccessNote({ message }: { message: string }) {
+  return (
+    <p className="flex items-center gap-2 rounded-lg bg-success px-3 py-2 text-sm font-medium text-success-foreground">
+      <CheckCircle2 className="size-4 shrink-0" />
+      {message}
+    </p>
+  );
+}
 
 export function SettingsPage() {
   const { t } = useTranslation();
+  const { isAdmin } = useAuth();
+  const [openSections, setOpenSections] = useState<
+    Record<SettingsSectionId, boolean>
+  >({
+    general: false,
+    localDevice: false,
+    shopInfo: false,
+    catalogExcel: false,
+    databaseBackup: false,
+  });
+
+  const setSectionOpen = useCallback((id: SettingsSectionId, open: boolean) => {
+    setOpenSections((prev) => ({ ...prev, [id]: open }));
+  }, []);
+
+  const openSection = useCallback((id: SettingsSectionId) => {
+    setOpenSections((prev) => ({ ...prev, [id]: true }));
+  }, []);
 
   return (
     <PosPageShell>
-      <PageHeader
-        title={t("sidebar.menu.settings")}
-        description={t("pos.settings.description")}
+      <div className="mx-auto max-w-2xl">
+        <SettingsToolbar
+          showAdminShortcuts={isAdmin}
+          onOpenDevice={() => openSection("localDevice")}
+          onOpenShop={() => openSection("shopInfo")}
+          onOpenDatabase={() => openSection("databaseBackup")}
       />
-      <EmptyState message={t("pos.pages.comingSoon")} />
+
+        <div className="settings-accordion-stack">
+          <GeneralSettingsSection
+            open={openSections.general}
+            onOpenChange={(open) => setSectionOpen("general", open)}
+          />
+
+          {isAdmin && (
+            <>
+              <LocalDeviceSettingsSection
+                open={openSections.localDevice}
+                onOpenChange={(open) => setSectionOpen("localDevice", open)}
+              />
+              <ShopInfoSettingsSection
+                open={openSections.shopInfo}
+                onOpenChange={(open) => setSectionOpen("shopInfo", open)}
+              />
+              <SettingsAccordionSection
+                title={t("pos.settings.sections.catalogExcel")}
+                open={openSections.catalogExcel}
+                onOpenChange={(open) => setSectionOpen("catalogExcel", open)}
+              >
+                <ProductExcelPanel />
+              </SettingsAccordionSection>
+              <SettingsAccordionSection
+                title={t("pos.settings.sections.databaseBackup")}
+                open={openSections.databaseBackup}
+                onOpenChange={(open) => setSectionOpen("databaseBackup", open)}
+              >
+                <DatabaseBackupPanel />
+              </SettingsAccordionSection>
+            </>
+          )}
+        </div>
+      </div>
     </PosPageShell>
+  );
+}
+
+function GeneralSettingsSection({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const schema = useMemo(() => getPasswordSchema(t), [t]);
+  const form = useForm<PasswordFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { currentPassword: "", newPassword: "" },
+  });
+
+  const mutation = useMutation({
+    mutationFn: changePassword,
+  });
+
+  useEffect(() => {
+    if (mutation.isSuccess) form.reset();
+  }, [mutation.isSuccess, form]);
+
+  return (
+    <SettingsAccordionSection
+      title={t("pos.settings.sections.general")}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+          className="mx-auto max-w-md space-y-3"
+        >
+          <p className="text-xs text-muted-foreground">
+            {t("pos.settings.passwordEnvAdminHint")}
+          </p>
+          <FormTextField
+            control={form.control}
+            name="currentPassword"
+            label={t("pos.settings.currentPassword")}
+            type="password"
+          />
+          <FormTextField
+            control={form.control}
+            name="newPassword"
+            label={t("pos.settings.newPassword")}
+            type="password"
+          />
+          {mutation.isSuccess && (
+            <SuccessNote message={t("pos.settings.passwordUpdated")} />
+          )}
+          <ApiErrorAlert error={mutation.error} />
+          <div className="flex justify-end pt-1">
+            <Button type="submit" disabled={mutation.isPending}>
+              {t("pos.common.save")}
+            </Button>
+          </div>
+        </form>
+      </Form>
+    </SettingsAccordionSection>
+  );
+}
+
+function LocalDeviceSettingsSection({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const { isAdmin } = useAuth();
+  const queryClient = useQueryClient();
+  const [savedLocally, setSavedLocally] = useState(false);
+  const { setting, paperWidthMm, shopDefaultWidthMm, save, reset } =
+    useReceiptPrintSettings();
+
+  const schema = useMemo(() => getReceiptPaperSchema(t), [t]);
+
+  const form = useForm<ReceiptPaperFormValues>({
+    resolver: zodResolver(schema),
+    values: settingToFormValues(setting),
+  });
+
+  const mode = form.watch("mode");
+
+  const paperModeOptions = useMemo(
+    () => [
+      {
+        value: "shopDefault",
+        label: t("pos.settings.receiptPaperShopDefault", {
+          width: shopDefaultWidthMm ?? FALLBACK_PAPER_WIDTH_MM,
+        }),
+      },
+      ...RECEIPT_PAPER_WIDTH_PRESETS.map((width) => ({
+        value: String(width),
+        label: t(`pos.settings.receiptPaperWidthOption${width}`),
+      })),
+      { value: "a4", label: t("pos.settings.receiptPaperOptionA4") },
+      { value: "custom", label: t("pos.settings.receiptPaperOptionCustom") },
+    ],
+    [t, shopDefaultWidthMm],
+  );
+
+  const shopDefaultMutation = useMutation({
+    mutationFn: updateStoreSettings,
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.settings.store(), data);
+    },
+  });
+
+  return (
+    <SettingsAccordionSection
+      title={t("pos.settings.sections.localDevice")}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit((values) => {
+            save(formValuesToSetting(values));
+            setSavedLocally(true);
+          })}
+          className="mx-auto max-w-md space-y-3"
+        >
+          <FormSelect
+            control={form.control}
+            name="mode"
+            label={t("pos.settings.receiptPaperWidth")}
+            options={paperModeOptions}
+          />
+          {mode === "custom" && (
+            <FormTextField
+              control={form.control}
+              name="customWidthMm"
+              label={t("pos.settings.receiptPaperCustomWidth")}
+              type="number"
+              min={RECEIPT_PAPER_LIMITS.minWidthMm}
+              max={RECEIPT_PAPER_LIMITS.maxWidthMm}
+            />
+          )}
+          <p className="text-xs text-muted-foreground">
+            {t("pos.settings.receiptPaperDeviceOnlyHint")}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t("pos.settings.receiptPaperWidthHint")}
+          </p>
+          {savedLocally && (
+            <SuccessNote message={t("pos.settings.deviceSettingsSaved")} />
+          )}
+          {shopDefaultMutation.isSuccess && (
+            <SuccessNote message={t("pos.settings.shopDefaultPaperSaved")} />
+          )}
+          <ApiErrorAlert error={shopDefaultMutation.error} />
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                reset();
+                setSavedLocally(false);
+                shopDefaultMutation.reset();
+              }}
+            >
+              {t("pos.settings.receiptPaperReset")}
+            </Button>
+            {isAdmin && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={shopDefaultMutation.isPending}
+                onClick={() => {
+                  setSavedLocally(false);
+                  shopDefaultMutation.mutate({
+                    receiptPaperWidthMm: paperWidthMm,
+                  });
+                }}
+              >
+                {t("pos.settings.receiptPaperSetShopDefault")}
+              </Button>
+            )}
+            <Button type="submit">{t("pos.common.save")}</Button>
+          </div>
+        </form>
+      </Form>
+    </SettingsAccordionSection>
+  );
+}
+
+function settingToFormValues(
+  setting: ReceiptPaperSetting,
+): ReceiptPaperFormValues {
+  if (setting.kind === "a4") {
+    return { mode: "a4", customWidthMm: 80 };
+  }
+  if (setting.kind === "thermal") {
+    const preset = RECEIPT_PAPER_WIDTH_PRESETS.find(
+      (width) => width === setting.widthMm,
+    );
+    return preset
+      ? {
+          mode: String(preset) as ReceiptPaperFormValues["mode"],
+          customWidthMm: 80,
+        }
+      : { mode: "custom", customWidthMm: setting.widthMm };
+  }
+  return { mode: "shopDefault", customWidthMm: 80 };
+}
+
+function formValuesToSetting(
+  values: ReceiptPaperFormValues,
+): ReceiptPaperSetting {
+  if (values.mode === "shopDefault") return { kind: "shopDefault" };
+  if (values.mode === "a4") return { kind: "a4" };
+  if (values.mode === "custom") {
+    return { kind: "thermal", widthMm: values.customWidthMm };
+  }
+  return { kind: "thermal", widthMm: Number(values.mode) };
+}
+
+function ShopInfoSettingsSection({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const settingsQuery = useQuery({
+    queryKey: queryKeys.settings.store(),
+    queryFn: getStoreSettings,
+  });
+
+  const schema = useMemo(
+    () =>
+      getShopSettingsSchema(t).pick({
+        shopName: true,
+        shopAddress: true,
+        shopPhone: true,
+      }),
+    [t],
+  );
+
+  const form = useForm<
+    Pick<ShopSettingsFormValues, "shopName" | "shopAddress" | "shopPhone">
+  >({
+    resolver: zodResolver(schema),
+    values: {
+      shopName: settingsQuery.data?.shopName ?? "",
+      shopAddress: settingsQuery.data?.shopAddress ?? "",
+      shopPhone: settingsQuery.data?.shopPhone ?? "",
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: updateStoreSettings,
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.settings.store(), data);
+    },
+  });
+
+  return (
+    <SettingsAccordionSection
+      title={t("pos.settings.sections.shopInfo")}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+          className="mx-auto max-w-md space-y-3"
+        >
+          <FormTextField
+            control={form.control}
+            name="shopName"
+            label={t("pos.settings.shopName")}
+          />
+          <FormTextareaField
+            control={form.control}
+            name="shopAddress"
+            label={t("pos.settings.shopAddress")}
+            rows={3}
+          />
+          <FormTextField
+            control={form.control}
+            name="shopPhone"
+            label={t("pos.settings.shopPhone")}
+            placeholder={t("pos.settings.shopPhonePlaceholder")}
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("pos.settings.shopHint")}
+          </p>
+          {mutation.isSuccess && (
+            <SuccessNote message={t("pos.settings.shopSettingsSaved")} />
+          )}
+          <ApiErrorAlert error={mutation.error || settingsQuery.error} />
+          <div className="flex justify-end pt-1">
+            <Button
+              type="submit"
+              disabled={mutation.isPending || settingsQuery.isLoading}
+            >
+              {t("pos.common.save")}
+            </Button>
+          </div>
+        </form>
+      </Form>
+    </SettingsAccordionSection>
   );
 }

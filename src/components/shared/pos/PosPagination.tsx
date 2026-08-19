@@ -34,7 +34,7 @@ function buildPageNumbers(page: number, totalPages: number): (number | "ellipsis
 
 export function PosPagination({
   page,
-  totalPages,
+  totalPages: totalPagesProp,
   total,
   limit,
   pageSizeOptions,
@@ -53,6 +53,7 @@ export function PosPagination({
 }) {
   const { t } = useTranslation();
   const pageSize = limit ?? pageSizeOptions?.[0] ?? 20;
+  const totalPages = totalPagesProp ?? 1;
   const safeTotalPages = Math.max(1, totalPages);
   const safePage = Math.min(Math.max(1, page), safeTotalPages);
   const hasRows = (total ?? 0) > 0;

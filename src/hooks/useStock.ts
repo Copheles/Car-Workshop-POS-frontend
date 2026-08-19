@@ -26,12 +26,17 @@ export function useInventoryBalance(params: InventoryBalanceParams) {
   });
 }
 
-export function useStockMovements(params: ListStockMovementsParams) {
+export function useStockMovements(
+  params: ListStockMovementsParams,
+  options: { enabled?: boolean } = {},
+) {
+  const { enabled = true } = options;
   return useQuery({
     queryKey: queryKeys.stock.movements(params),
     queryFn: () => listStockMovements(params),
     staleTime: STALE_TIME.transactional,
     placeholderData: (prev) => prev,
+    enabled,
   });
 }
 

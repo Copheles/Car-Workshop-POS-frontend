@@ -55,9 +55,11 @@ export function SummaryReportPage() {
 
   const query = useCashSummary({ date: date || defaultDate });
   const data = query.data;
+  const paymentSummary = data?.paymentSummary ?? [];
+  const expenseSummary = data?.expenseSummary ?? [];
 
   const paymentTotal =
-    data?.paymentSummary.reduce((sum, item) => sum + toMoney(item.amount), 0) ??
+    paymentSummary.reduce((sum, item) => sum + toMoney(item.amount), 0) ??
     0;
 
   return (
@@ -196,13 +198,13 @@ export function SummaryReportPage() {
                   {t("pos.reports.paymentBreakdown")}
                 </h3>
               </div>
-              {data.paymentSummary.length === 0 ? (
+              {paymentSummary.length === 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">
                   {t("pos.reports.noPayments")}
                 </p>
               ) : (
                 <div className="mt-4 space-y-4">
-                  {data.paymentSummary.map((item) => (
+                  {paymentSummary.map((item) => (
                     <PaymentBar
                       key={item.paymentType}
                       item={item}
@@ -214,7 +216,7 @@ export function SummaryReportPage() {
             </section>
           </div>
 
-          {data.expenseSummary.length > 0 && (
+          {expenseSummary.length > 0 && (
             <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-card sm:p-6">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
@@ -225,7 +227,7 @@ export function SummaryReportPage() {
                 </h3>
               </div>
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                {data.expenseSummary.map((item) => (
+                {expenseSummary.map((item) => (
                   <div
                     key={item.paymentType}
                     className="flex items-center justify-between rounded-lg bg-muted px-3 py-2.5 text-sm"

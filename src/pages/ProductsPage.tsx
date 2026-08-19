@@ -43,6 +43,7 @@ import {
   stockStatusToApi,
   type StockStatusFilter,
 } from "@/lib/listFilters";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 import type { Product } from "@/types/api";
 import { cn } from "@/lib/utils";
@@ -86,11 +87,11 @@ export function ProductsPage() {
   const query = useProducts(productQueryParams);
 
   const rows = query.data?.items ?? [];
-  const totalPages = query.data?.meta.totalPages ?? 1;
+  const totalPages = getTotalPages(query.data);
 
   useEffect(() => {
     if (!query.data) return;
-    const lastPage = Math.max(1, query.data.meta.totalPages);
+    const lastPage = getTotalPages(query.data);
     if (page > lastPage) {
       setPage(lastPage, { replace: true });
     }
@@ -277,7 +278,7 @@ export function ProductsPage() {
           <PosPagination
             page={page}
             totalPages={totalPages}
-            total={query.data?.meta.total}
+            total={getTotalCount(query.data)}
             limit={limit}
             pageSizeOptions={PAGE_SIZE_OPTIONS.products}
             onPageChange={setPage}

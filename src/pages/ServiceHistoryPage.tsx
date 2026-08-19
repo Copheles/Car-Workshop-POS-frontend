@@ -31,14 +31,16 @@ import {
 } from "@/components/shared/pos/PosToolbar";
 import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
 import { useAppliedSearch } from "@/hooks/useAppliedSearch";
+import { DateRangeErrorHint } from "@/components/shared/pos/DateRangeErrorHint";
+import { useUrlDateRangeParams } from "@/hooks/useUrlDateRangeParams";
 import {
   useUrlEnumParam,
   useUrlLimit,
   useUrlPage,
-  useUrlStringParam,
 } from "@/hooks/useUrlQuery";
 import { useJobCards } from "@/hooks/useJobCards";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 import { resetUrlPage } from "@/lib/urlQuery";
 import { useSearchParams } from "react-router-dom";
@@ -74,27 +76,38 @@ export function ServiceHistoryPage() {
     "ALL",
     HISTORY_STATUS_FILTERS,
   );
-  const [fromDate, setFromDate] = useUrlStringParam("from");
-  const [toDate, setToDate] = useUrlStringParam("to");
+  const {
+    fromDate,
+    toDate,
+    setFromDate,
+    setToDate,
+    clearFromDate,
+    clearToDate,
+    dateRangeValid,
+    dateRangeError,
+  } = useUrlDateRangeParams();
 
-  const query = useJobCards({
-    search: appliedSearch || undefined,
-    status:
-      statusFilter === "ALL" ? undefined : (statusFilter as JobCardStatus),
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-    historyOnly: true,
-    page,
-    limit,
-  });
+  const query = useJobCards(
+    {
+      search: appliedSearch || undefined,
+      status:
+        statusFilter === "ALL" ? undefined : (statusFilter as JobCardStatus),
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
+      historyOnly: true,
+      page,
+      limit,
+    },
+    { enabled: dateRangeValid },
+  );
 
   const rows = query.data?.items ?? [];
-  const totalPages = query.data?.meta.totalPages ?? 1;
+  const totalPages = getTotalPages(query.data);
 
   function resetFilters() {
     setSearchInput("");
-    setFromDate("");
-    setToDate("");
+    clearFromDate();
+    clearToDate();
     setStatusFilter("ALL");
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -154,6 +167,7 @@ export function ServiceHistoryPage() {
           </Button>
         </PosToolbarActions>
       </PosToolbar>
+      <DateRangeErrorHint message={dateRangeError} />
 
       {query.isLoading && !query.data && <TableSkeleton />}
       {query.isError && <ErrorState />}
@@ -244,7 +258,7 @@ export function ServiceHistoryPage() {
       <PosPagination
         page={page}
         totalPages={totalPages}
-        total={query.data?.meta.total}
+        total={getTotalCount(query.data)}
         limit={limit}
         pageSizeOptions={PAGE_SIZE_OPTIONS.jobCards}
         onPageChange={setPage}

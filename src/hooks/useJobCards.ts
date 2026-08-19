@@ -77,7 +77,10 @@ export function useJobCardMutations() {
   const update = useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateJobCardInput }) =>
       updateJobCard(id, input),
-    onSuccess: invalidate,
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.jobCards.detail(data.id), data);
+      invalidate();
+    },
   });
 
   const addItem = useMutation({

@@ -66,11 +66,16 @@ export function useCategories(type?: "TOP" | "SUB") {
   });
 }
 
-export function useExpenses(params: ListExpensesParams) {
+export function useExpenses(
+  params: ListExpensesParams,
+  options: { enabled?: boolean } = {},
+) {
+  const { enabled = true } = options;
   return useQuery({
     queryKey: queryKeys.expenses.list(params),
     queryFn: () => listExpenses(params),
     staleTime: STALE_TIME.transactional,
+    enabled,
   });
 }
 
