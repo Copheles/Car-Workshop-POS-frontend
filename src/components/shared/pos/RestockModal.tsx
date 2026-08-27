@@ -13,6 +13,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { ApiErrorAlert } from "@/components/forms/ApiErrorAlert";
+import { FormSelect } from "@/components/forms/FormSelect";
 import { FormTextField } from "@/components/forms/FormTextField";
 import { FormTextareaField } from "@/components/forms/FormTextareaField";
 import { PosModal } from "@/components/shared/pos/PosModal";
@@ -24,6 +25,7 @@ import {
   getStockMovementSchema,
   type StockMovementFormValues,
 } from "@/validation/stock.validation";
+import type { StockMovementType } from "@/apis/stockMovement.api";
 
 export interface RestockInitialProduct {
   productId: string;
@@ -35,6 +37,14 @@ interface RestockModalProps {
   onClose: () => void;
   initialProduct?: RestockInitialProduct;
   onSuccess?: () => void;
+}
+
+function resolveSubmitType(
+  type: StockMovementFormValues["type"],
+): Extract<StockMovementType, "IN" | "OUT" | "OUT_RETURN"> {
+  if (type === "OUT") return "OUT";
+  if (type === "OUT_RETURN") return "OUT_RETURN";
+  return "IN";
 }
 
 export function RestockModal({
@@ -63,15 +73,33 @@ export function RestockModal({
     },
   });
 
+  const movementType = form.watch("type");
+  const isIn = movementType === "IN";
+  const isOut = movementType === "OUT";
+  const isOutReturn = movementType === "OUT_RETURN";
+
+  const typeOptions = useMemo(
+    () => [
+      { value: "IN", label: t("pos.stock.movementTypes.IN") },
+      { value: "OUT", label: t("pos.stock.movementTypes.OUT") },
+      {
+        value: "OUT_RETURN",
+        label: t("pos.stock.movementTypes.OUT_RETURN"),
+      },
+    ],
+    [t],
+  );
+
   function onSubmit(values: StockMovementFormValues) {
+    const type = resolveSubmitType(values.type);
     mutation.mutate(
       {
         productId: values.productId,
-        type: "IN",
+        type,
         quantity: values.quantity,
-        buyPrice: values.buyPrice ?? null,
+        buyPrice: type === "IN" ? (values.buyPrice ?? null) : null,
         purchaseDate: values.purchaseDate,
-        supplierId: values.supplierId ?? null,
+        supplierId: type === "IN" ? (values.supplierId ?? null) : null,
         note: values.note || null,
       },
       {
@@ -82,6 +110,12 @@ export function RestockModal({
       },
     );
   }
+
+  const submitLabel = isOut
+    ? t("pos.stock.stockOut")
+    : isOutReturn
+      ? t("pos.stock.stockOutReturn")
+      : t("pos.stock.restock");
 
   return (
     <PosModal
@@ -118,28 +152,37 @@ export function RestockModal({
               </FormItem>
             )}
           />
-          <FormField
+          <FormSelect
             control={form.control}
-            name="supplierId"
-            render={({ field }) => (
-              <FormItem className="sm:col-span-2">
-                <FormLabel className="text-xs font-semibold text-muted-foreground">
-                  {t("pos.stock.supplier")}
-                </FormLabel>
-                <FormControl>
-                  <SupplierCombobox
-                    value={field.value ?? null}
-                    selectedLabel={supplierLabel}
-                    onChange={(supplierId, supplier) => {
-                      field.onChange(supplierId);
-                      setSupplierLabel(supplier?.name ?? "");
-                    }}
-                  />
-                </FormControl>
-                <FormMessage className="text-xs" />
-              </FormItem>
-            )}
+            name="type"
+            label={t("pos.stock.movementType")}
+            options={typeOptions}
+            itemClassName="sm:col-span-2"
           />
+          {isIn && (
+            <FormField
+              control={form.control}
+              name="supplierId"
+              render={({ field }) => (
+                <FormItem className="sm:col-span-2">
+                  <FormLabel className="text-xs font-semibold text-muted-foreground">
+                    {t("pos.stock.supplier")}
+                  </FormLabel>
+                  <FormControl>
+                    <SupplierCombobox
+                      value={field.value ?? null}
+                      selectedLabel={supplierLabel}
+                      onChange={(supplierId, supplier) => {
+                        field.onChange(supplierId);
+                        setSupplierLabel(supplier?.name ?? "");
+                      }}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+          )}
           <FormTextField
             control={form.control}
             name="quantity"
@@ -147,20 +190,24 @@ export function RestockModal({
             type="number"
             min={1}
           />
-          <FormTextField
-            control={form.control}
-            name="buyPrice"
-            label={t("pos.stock.buyPrice")}
-            type="number"
-            min={0}
-          />
+          {isIn && (
+            <FormTextField
+              control={form.control}
+              name="buyPrice"
+              label={t("pos.stock.buyPrice")}
+              type="number"
+              min={0}
+            />
+          )}
           <FormField
             control={form.control}
             name="purchaseDate"
             render={({ field }) => (
               <FormItem className="sm:col-span-2">
                 <FormLabel className="text-xs font-semibold text-muted-foreground">
-                  {t("pos.stock.purchaseDate")}
+                  {isOut || isOutReturn
+                    ? t("pos.stock.movementDate")
+                    : t("pos.stock.purchaseDate")}
                 </FormLabel>
                 <FormControl>
                   <Input
@@ -186,7 +233,7 @@ export function RestockModal({
           </div>
           <div className="flex items-center gap-2 sm:col-span-2">
             <Button type="submit" disabled={mutation.isPending}>
-              {t("pos.stock.restock")}
+              {submitLabel}
             </Button>
             <Button type="button" variant="outline" onClick={onClose}>
               {t("pos.common.cancel")}

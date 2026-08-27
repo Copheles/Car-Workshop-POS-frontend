@@ -17,6 +17,22 @@ export const CONTACT_FILTERS: ContactFilter[] = [
   "NO_PHONE",
 ];
 
+export type ActiveStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
+
+export const ACTIVE_STATUS_FILTERS: ActiveStatusFilter[] = [
+  "ALL",
+  "ACTIVE",
+  "INACTIVE",
+];
+
+export function activeStatusToApi(
+  value: ActiveStatusFilter,
+): boolean | undefined {
+  if (value === "ACTIVE") return true;
+  if (value === "INACTIVE") return false;
+  return undefined;
+}
+
 export type PaymentFilter = "ALL" | PaymentType;
 
 export const PAYMENT_FILTERS: PaymentFilter[] = [

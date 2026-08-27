@@ -138,6 +138,11 @@
         "LOW_STOCK": "Stock နည်း",
         "OUT_OF_STOCK": "Stock ကုန်"
       },
+      "active": {
+        "ALL": "Status အားလုံး",
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
       "contact": {
         "ALL": "အားလုံး",
         "WITH_PHONE": "ဖုန်းရှိ",
@@ -298,24 +303,33 @@
       "buyPrice": "Buy price",
       "supplier": "Supplier",
       "restock": "ပစ္စည်းဖြည့်ရန်",
-      "restockTitle": "ပစ္စည်းဖြည့်ရန်",
-      "restockDescription": "ကုန်ပစ္စည်းအတွက် စတော့အသစ်ထည့်ပါ။",
+      "restockTitle": "စတော့ မှတ်တမ်းတင်ရန်",
+      "restockDescription": "ကုန်ပစ္စည်းအတွက် စတော့ အဝင်၊ အထွက် သို့မဟုတ် အထွက်ပြန်အပ် မှတ်တမ်းတင်ပါ။",
       "restockSuccess": "စတော့ ထည့်သွင်းပြီးပါပြီ။",
       "purchaseDate": "ဝယ်ယူသည့်ရက်စွဲ",
+      "movementDate": "ရက်စွဲ",
       "dateFrom": "စတင်ရက်",
       "dateTo": "ပြီးဆုံးရက်",
       "movementHistory": "စတော့ မှတ်တမ်း",
-      "historyDescription": "Restock၊ stock out နှင့် ကုန်ပစ္စည်းအသစ်မှ စတော့ အဝင်/အထွက် မှတ်တမ်းများ။",
+      "historyDescription": "Restock၊ stock out နှင့် return မှ စတော့ အဝင်/အထွက် မှတ်တမ်းများ။",
       "noMovements": "စတော့ မှတ်တမ်း မရှိသေးပါ။",
       "searchProduct": "အမည် သို့မဟုတ် ကုဒ်ဖြင့် ရှာပါ...",
       "noProductsFound": "ကုန်ပစ္စည်း မတွေ့ပါ။",
       "by": "ပြုလုပ်သူ",
       "stockOut": "Stock out",
+      "stockOutReturn": "Stock out return",
       "stockOutTitle": "Stock out",
       "stockOutDescription": "Spare part အတွက် အထွက်စတော့ မှတ်တမ်းတင်ပါ။",
       "movementScope": "Movement scope",
       "allMovements": "အားလုံး",
-      "intakeOnly": "Intake only"
+      "intakeOnly": "Intake only",
+      "stockOutOnly": "Stock out only",
+      "stockOutReturnOnly": "Out return only",
+      "movementTypes": {
+        "IN": "IN",
+        "OUT": "OUT",
+        "OUT_RETURN": "OUT_RETURN"
+      }
     },
     "products": {
       "description": "Manage catalog items, prices, and product information.",
@@ -328,6 +342,7 @@
       "updated": "Updated {{name}}.",
       "deactivated": "Product deactivated.",
       "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
       "deactivateConfirm": "Deactivate this product? It will no longer appear in sales.",
       "stockReadOnlyHint": "To change stock quantity, use",
       "unit": "Unit",
@@ -585,7 +600,7 @@
       "deleteConfirm": "\"{{name}}\" ကို ဖျက်မလား? ဤလုပ်ဆောင်ချက်ကို ပြန်လည်မရနိုင်ပါ။"
     },
     "reports": {
-      "saleDescription": "ရွေးချယ်ထားသော ကာလအတွက် product sales report။",
+      "saleDescription": "ရွေးချယ်ထားသော ကာလအတွက် spare parts သို့မဟုတ် labor ရောင်းချမှု report။",
       "summaryDescription": "Daily closing summary နှင့် cash in hand။",
       "empty": "Report data မတွေ့ပါ။",
       "product": "Product",
@@ -606,6 +621,7 @@
       "date": "ရက်စွဲ",
       "from": "From",
       "to": "To",
+      "lineType": "အမျိုးအစား",
       "itemDiscount": "Item discount",
       "orderDiscount": "Order discount",
       "deliveryFee": "Delivery fee",
@@ -732,6 +748,7 @@
       "minZero": "Must be zero or greater",
       "amountMin": "Amount must be at least 1",
       "quantityMin": "Quantity must be at least 1",
+      "stockMovementTypeUnsupported": "ယခုအချိန်တွင် IN၊ OUT နှင့် OUT_RETURN သာ အသုံးပြုနိုင်ပါသည်",
       "dateRequired": "Date is required",
       "dateRangeOrder": "စတင်ရက်သည် ပြီးဆုံးရက်ထက် မကြိုမီ (သို့) တူညီရမည်",
       "modelRequired": "Model is required",

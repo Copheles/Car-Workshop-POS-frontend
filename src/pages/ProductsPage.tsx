@@ -38,9 +38,12 @@ import { useUrlEnumParam, useUrlLimit, useUrlPage } from "@/hooks/useUrlQuery";
 import { useProducts } from "@/hooks/useAdmin";
 import { formatMoney } from "@/lib/format";
 import {
+  ACTIVE_STATUS_FILTERS,
+  activeStatusToApi,
   getStockStatusFromQty,
   STOCK_STATUS_FILTERS,
   stockStatusToApi,
+  type ActiveStatusFilter,
   type StockStatusFilter,
 } from "@/lib/listFilters";
 import { getTotalCount, getTotalPages } from "@/lib/pagination";
@@ -70,6 +73,11 @@ export function ProductsPage() {
     "ALL",
     STOCK_STATUS_FILTERS,
   );
+  const [activeFilter, setActiveFilter] = useUrlEnumParam<ActiveStatusFilter>(
+    "active",
+    "ALL",
+    ACTIVE_STATUS_FILTERS,
+  );
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [restockProduct, setRestockProduct] = useState<Product | null>(null);
 
@@ -79,9 +87,9 @@ export function ProductsPage() {
       stockStatus: stockStatusToApi(stockFilter),
       page,
       limit,
-      isActive: true as const,
+      isActive: activeStatusToApi(activeFilter),
     }),
-    [appliedSearch, stockFilter, page, limit],
+    [appliedSearch, stockFilter, activeFilter, page, limit],
   );
 
   const query = useProducts(productQueryParams);
@@ -112,6 +120,21 @@ export function ProductsPage() {
       showToast("success", t("pos.products.updated", { name: product.name }));
     }
     closeEdit();
+  }
+
+  function renderActiveStatus(row: Product) {
+    return (
+      <span
+        className={cn(
+          "rounded-full px-2 py-1 text-xs font-semibold",
+          row.isActive
+            ? "bg-success text-success-foreground"
+            : "bg-muted text-muted-foreground",
+        )}
+      >
+        {row.isActive ? t("pos.products.active") : t("pos.products.inactive")}
+      </span>
+    );
   }
 
   function renderAvailability(row: Product) {
@@ -175,14 +198,24 @@ export function ProductsPage() {
                 placeholder={t("pos.products.searchPlaceholder")}
                 className="w-full sm:max-w-md sm:flex-1 lg:max-w-xl"
               />
-              <PosFilterSelect
-                value={stockFilter}
-                options={STOCK_STATUS_FILTERS}
-                onChange={setStockFilter}
-                ariaLabel={t("pos.stock.status")}
-                getLabel={(value) => t(`pos.filters.stock.${value}`)}
-                className="sm:w-48"
-              />
+              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
+                <PosFilterSelect
+                  value={activeFilter}
+                  options={ACTIVE_STATUS_FILTERS}
+                  onChange={setActiveFilter}
+                  ariaLabel={t("pos.products.isActive")}
+                  getLabel={(value) => t(`pos.filters.active.${value}`)}
+                  className="sm:w-44"
+                />
+                <PosFilterSelect
+                  value={stockFilter}
+                  options={STOCK_STATUS_FILTERS}
+                  onChange={setStockFilter}
+                  ariaLabel={t("pos.stock.status")}
+                  getLabel={(value) => t(`pos.filters.stock.${value}`)}
+                  className="sm:w-48"
+                />
+              </div>
             </div>
           </PosToolbar>
 
@@ -202,6 +235,7 @@ export function ProductsPage() {
                     subtitle={row.code}
                     trailing={
                       <>
+                        {renderActiveStatus(row)}
                         <StockStatusBadge
                           status={getStockStatusFromQty(row.stockQty)}
                         />
@@ -240,6 +274,9 @@ export function ProductsPage() {
                       <PosTableHeaderCell>{t("pos.sale.stock")}</PosTableHeaderCell>
                       <PosTableHeaderCell>{t("pos.stock.status")}</PosTableHeaderCell>
                       <PosTableHeaderCell>
+                        {t("pos.products.isActive")}
+                      </PosTableHeaderCell>
+                      <PosTableHeaderCell>
                         {t("pos.products.availability")}
                       </PosTableHeaderCell>
                       <PosTableHeaderCell />
@@ -261,6 +298,7 @@ export function ProductsPage() {
                             status={getStockStatusFromQty(row.stockQty)}
                           />
                         </PosTableCell>
+                        <PosTableCell>{renderActiveStatus(row)}</PosTableCell>
                         <PosTableCell>{renderAvailability(row)}</PosTableCell>
                         <PosTableCell>
                           <div className="flex justify-end gap-2">

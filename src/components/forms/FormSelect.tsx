@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 interface Option {
   value: string;
   label: string;
+  disabled?: boolean;
 }
 
 interface FormSelectProps<T extends FieldValues> {
@@ -53,7 +54,11 @@ export function FormSelect<T extends FieldValues>({
             <Select {...field} size={size}>
               {placeholder && <option value="">{placeholder}</option>}
               {options.map((option) => (
-                <option key={option.value} value={option.value}>
+                <option
+                  key={option.value}
+                  value={option.value}
+                  disabled={option.disabled}
+                >
                   {option.label}
                 </option>
               ))}

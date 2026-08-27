@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { PackageMinus, PackagePlus, Plus } from "lucide-react";
+import { PackagePlus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,7 +33,6 @@ import { PosToolbar, PosToolbarGroup } from "@/components/shared/pos/PosToolbar"
 import { PosFilterSelect } from "@/components/shared/pos/PosFilterSelect";
 import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
 import { RestockModal } from "@/components/shared/pos/RestockModal";
-import { StockOutModal } from "@/components/shared/pos/StockOutModal";
 import { useAppliedSearch } from "@/hooks/useAppliedSearch";
 import { useAuth } from "@/hooks/useAuth";
 import { DateRangeErrorHint } from "@/components/shared/pos/DateRangeErrorHint";
@@ -49,7 +48,7 @@ import { getTotalCount, getTotalPages } from "@/lib/pagination";
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/queryConfig";
 import { resetUrlPage } from "@/lib/urlQuery";
 
-const MOVEMENT_FILTERS = ["ALL", "INTAKE"] as const;
+const MOVEMENT_FILTERS = ["ALL", "IN", "OUT", "OUT_RETURN"] as const;
 type MovementFilter = (typeof MOVEMENT_FILTERS)[number];
 
 export function StockPage() {
@@ -82,7 +81,6 @@ export function StockPage() {
     MOVEMENT_FILTERS,
   );
   const [restockOpen, setRestockOpen] = useState(false);
-  const [stockOutOpen, setStockOutOpen] = useState(false);
 
   const summaryQuery = useInventoryBalance({
     page: 1,
@@ -95,7 +93,11 @@ export function StockPage() {
   const query = useStockMovements(
     {
       search: appliedSearch || undefined,
-      intakeOnly: movementFilter === "INTAKE" ? true : undefined,
+      intakeOnly: movementFilter === "IN",
+      type:
+        movementFilter === "OUT" || movementFilter === "OUT_RETURN"
+          ? movementFilter
+          : undefined,
       fromDate: fromDate || undefined,
       toDate: toDate || undefined,
       page,
@@ -138,16 +140,10 @@ export function StockPage() {
               {t("pos.settings.addProduct")}
             </Button>
             {isAdmin && (
-              <>
-                <Button variant="outline" onClick={() => setStockOutOpen(true)}>
-                  <PackageMinus className="size-4" />
-                  {t("pos.stock.stockOut")}
-                </Button>
-                <Button onClick={() => setRestockOpen(true)}>
-                  <PackagePlus className="size-4" />
-                  {t("pos.stock.restock")}
-                </Button>
-              </>
+              <Button onClick={() => setRestockOpen(true)}>
+                <PackagePlus className="size-4" />
+                {t("pos.stock.restock")}
+              </Button>
             )}
           </div>
         }
@@ -198,7 +194,11 @@ export function StockPage() {
               getLabel={(value) =>
                 value === "ALL"
                   ? t("pos.stock.allMovements")
-                  : t("pos.stock.intakeOnly")
+                  : value === "IN"
+                    ? t("pos.stock.intakeOnly")
+                    : value === "OUT"
+                      ? t("pos.stock.stockOutOnly")
+                      : t("pos.stock.stockOutReturnOnly")
               }
             />
             <Input
@@ -323,9 +323,6 @@ export function StockPage() {
 
       {isAdmin && restockOpen && (
         <RestockModal onClose={() => setRestockOpen(false)} />
-      )}
-      {isAdmin && stockOutOpen && (
-        <StockOutModal onClose={() => setStockOutOpen(false)} />
       )}
     </PosPageShell>
   );

@@ -109,6 +109,17 @@ export function ProductEditForm({
     );
   }
 
+  function handleReactivate() {
+    updateMutation.mutate(
+      { id: product.id, input: { isActive: true } },
+      {
+        onSuccess: (updated) => {
+          onSuccess?.(updated);
+        },
+      },
+    );
+  }
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-3">
@@ -268,7 +279,7 @@ export function ProductEditForm({
         <ApiErrorAlert error={updateMutation.error} />
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          {product.isActive && (
+          {product.isActive ? (
             <Button
               type="button"
               variant="ghost"
@@ -277,6 +288,15 @@ export function ProductEditForm({
               onClick={handleDeactivate}
             >
               {t("pos.products.deactivate")}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={updateMutation.isPending}
+              onClick={handleReactivate}
+            >
+              {t("pos.products.reactivate")}
             </Button>
           )}
           <div className="ml-auto flex gap-2">

@@ -138,6 +138,11 @@
         "LOW_STOCK": "Low stock",
         "OUT_OF_STOCK": "Out of stock"
       },
+      "active": {
+        "ALL": "All statuses",
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
       "contact": {
         "ALL": "All",
         "WITH_PHONE": "Has phone",
@@ -298,24 +303,33 @@
       "buyPrice": "Buy price",
       "supplier": "Supplier",
       "restock": "Restock",
-      "restockTitle": "Restock product",
-      "restockDescription": "Add incoming stock for a product.",
+      "restockTitle": "Stock movement",
+      "restockDescription": "Record stock in, stock out, or return of stocked-out parts.",
       "restockSuccess": "Stock added successfully.",
       "purchaseDate": "Purchase date",
+      "movementDate": "Date",
       "dateFrom": "From date",
       "dateTo": "To date",
       "movementHistory": "Stock movement history",
-      "historyDescription": "Stock in and out movements from restock, stock out, and product setup.",
+      "historyDescription": "Stock in, out, and return movements from restock and product setup.",
       "noMovements": "No stock movements yet.",
       "searchProduct": "Search product by name or code...",
       "noProductsFound": "No products found.",
       "by": "By",
       "stockOut": "Stock out",
+      "stockOutReturn": "Stock out return",
       "stockOutTitle": "Stock out",
       "stockOutDescription": "Record outgoing stock for a spare part.",
       "movementScope": "Movement scope",
       "allMovements": "All movements",
-      "intakeOnly": "Intake only"
+      "intakeOnly": "Intake only",
+      "stockOutOnly": "Stock out only",
+      "stockOutReturnOnly": "Out return only",
+      "movementTypes": {
+        "IN": "IN",
+        "OUT": "OUT",
+        "OUT_RETURN": "OUT_RETURN"
+      }
     },
     "products": {
       "description": "Manage catalog items, prices, and product information.",
@@ -328,6 +342,7 @@
       "updated": "Updated {{name}}.",
       "deactivated": "Product deactivated.",
       "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
       "deactivateConfirm": "Deactivate this product? It will no longer appear in sales.",
       "stockReadOnlyHint": "To change stock quantity, use",
       "unit": "Unit",
@@ -585,7 +600,7 @@
       "deleteConfirm": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone."
     },
     "reports": {
-      "saleDescription": "Aggregated product sales for the selected period.",
+      "saleDescription": "Aggregated sales by spare parts or labor for the selected period.",
       "summaryDescription": "Daily closing summary and cash in hand.",
       "empty": "No report data found.",
       "product": "Product",
@@ -606,6 +621,7 @@
       "date": "Date",
       "from": "From",
       "to": "To",
+      "lineType": "Type",
       "itemDiscount": "Item discount",
       "orderDiscount": "Order discount",
       "deliveryFee": "Delivery fee",
@@ -732,6 +748,7 @@
       "minZero": "Must be zero or greater",
       "amountMin": "Amount must be at least 1",
       "quantityMin": "Quantity must be at least 1",
+      "stockMovementTypeUnsupported": "Only IN, OUT, and OUT_RETURN are supported for now",
       "dateRequired": "Date is required",
       "dateRangeOrder": "From date must be on or before to date",
       "modelRequired": "Model is required",

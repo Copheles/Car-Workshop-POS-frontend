@@ -59,6 +59,7 @@ export interface SalesReportParams {
   topCategoryId?: string;
   subCategoryId?: string;
   productId?: string;
+  lineType?: "PART" | "LABOR";
   paymentType?: PaymentType;
   page?: number;
   limit?: number;

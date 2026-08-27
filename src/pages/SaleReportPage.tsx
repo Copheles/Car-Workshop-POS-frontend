@@ -25,10 +25,16 @@ import {
   PosRecordCardList,
 } from "@/components/shared/pos/PosRecordCard";
 import { PosPagination } from "@/components/shared/pos/PosPagination";
+import { PosFilterSelect } from "@/components/shared/pos/PosFilterSelect";
 import { StatCard } from "@/components/shared/pos/StatCard";
 import { PosToolbar } from "@/components/shared/pos/PosToolbar";
 import { TableSkeleton } from "@/components/shared/pos/TableSkeleton";
-import { useUrlLimit, useUrlPage, useUrlStringParam } from "@/hooks/useUrlQuery";
+import {
+  useUrlEnumParam,
+  useUrlLimit,
+  useUrlPage,
+  useUrlStringParam,
+} from "@/hooks/useUrlQuery";
 import { useSalesReport } from "@/hooks/useReports";
 import { formatMoney, todayISO } from "@/lib/format";
 import { getTotalCount, getTotalPages } from "@/lib/pagination";
@@ -39,6 +45,9 @@ import {
   isDateRangeFilterValid,
   type DateRangeFilterValues,
 } from "@/validation/filter.validation";
+
+const LINE_TYPE_FILTERS = ["PART", "LABOR"] as const;
+type LineTypeFilter = (typeof LINE_TYPE_FILTERS)[number];
 
 export function SaleReportPage() {
   const { t } = useTranslation();
@@ -51,6 +60,11 @@ export function SaleReportPage() {
   );
   const [fromDate, setFromDate] = useUrlStringParam("from", defaultFrom);
   const [toDate, setToDate] = useUrlStringParam("to", defaultTo);
+  const [lineType, setLineType] = useUrlEnumParam<LineTypeFilter>(
+    "lineType",
+    "PART",
+    LINE_TYPE_FILTERS,
+  );
 
   const filterSchema = useMemo(() => getDateRangeFilterSchema(t), [t]);
   const filterForm = useForm<DateRangeFilterValues>({
@@ -71,6 +85,7 @@ export function SaleReportPage() {
     {
       fromDate: fromDate || defaultFrom,
       toDate: toDate || defaultTo,
+      lineType,
       page,
       limit: limit,
     },
@@ -116,7 +131,7 @@ export function SaleReportPage() {
 
       <PosToolbar>
         <Form {...filterForm}>
-          <div className="grid w-full max-w-md grid-cols-2 gap-3">
+          <div className="grid w-full max-w-2xl grid-cols-2 gap-3 sm:grid-cols-3">
             <FormField
               control={filterForm.control}
               name="fromDate"
@@ -160,6 +175,19 @@ export function SaleReportPage() {
                 </FormItem>
               )}
             />
+            <FormItem>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                {t("pos.reports.lineType")}
+              </label>
+              <PosFilterSelect
+                value={lineType}
+                options={LINE_TYPE_FILTERS}
+                onChange={setLineType}
+                ariaLabel={t("pos.reports.lineType")}
+                getLabel={(value) => t(`pos.jobCards.itemTypes.${value}`)}
+                className="h-10 w-full sm:w-full"
+              />
+            </FormItem>
           </div>
         </Form>
       </PosToolbar>
